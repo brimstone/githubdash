@@ -77,7 +77,7 @@ const SORTERS = {
 // Display value of a repo for a column key. These strings are what the
 // filter checkboxes offer and what rows must match.
 const FILTER_VALUES = {
-  name: (r) => r.full_name,
+  name: (r) => r.name,
   owner: (r) => (r.owner && r.owner.login) || "-",
   visibility: (r) => (r.private ? "Private" : "Public"),
   language: (r) => r.language || "-",
@@ -132,16 +132,16 @@ function renderRepos(repos) {
     rownum.className = "rownum";
     rownum.textContent = index + 1;
 
+    const owner = document.createElement("td");
+    owner.dataset.label = "Org";
+    owner.textContent = (repo.owner && repo.owner.login) || "-";
+
     const name = document.createElement("td");
     name.dataset.label = "Repository";
     const link = document.createElement("a");
     link.href = repo.html_url;
-    link.textContent = repo.full_name;
+    link.textContent = repo.name;
     name.append(link);
-
-    const owner = document.createElement("td");
-    owner.dataset.label = "Org";
-    owner.textContent = (repo.owner && repo.owner.login) || "-";
 
     const visibility = document.createElement("td");
     visibility.dataset.label = "Visibility";
@@ -170,7 +170,7 @@ function renderRepos(repos) {
     updated.className = "num";
     updated.textContent = formatDate(repo.updated_at);
 
-    tr.append(rownum, name, owner, visibility, language, stars, forks, license, updated);
+    tr.append(rownum, owner, name, visibility, language, stars, forks, license, updated);
     tbody.append(tr);
   });
   document.getElementById("repo-note").textContent =
@@ -202,8 +202,8 @@ async function loadRepos(token, user) {
 const NUMERIC_KEYS = new Set(["stars", "forks", "updated"]);
 
 const SORT_LABELS = {
-  name: "Name",
   owner: "Org",
+  name: "Name",
   visibility: "Visibility",
   language: "Language",
   stars: "Stars",
