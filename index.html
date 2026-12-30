@@ -38,19 +38,20 @@
         <button id="filter-clear" class="btn ghost" type="button" hidden>Clear filters</button>
       </div>
     </details>
+    <div id="header-pop" class="col-pop" hidden></div>
     <div class="table-scroll">
       <table>
         <thead>
           <tr>
             <th class="rownum-col" aria-hidden="true"></th>
-            <th aria-sort="none"><button class="sort" data-key="owner">Org<span class="arrow"></span></button></th>
-            <th aria-sort="none"><button class="sort" data-key="name">Repository<span class="arrow"></span></button></th>
-            <th aria-sort="none"><button class="sort" data-key="visibility">Visibility<span class="arrow"></span></button></th>
-            <th aria-sort="none"><button class="sort" data-key="language">Language<span class="arrow"></span></button></th>
-            <th aria-sort="none"><button class="sort" data-key="stars">Stars<span class="arrow"></span></button></th>
-            <th aria-sort="none"><button class="sort" data-key="forks">Forks<span class="arrow"></span></button></th>
-            <th aria-sort="none"><button class="sort" data-key="license">License<span class="arrow"></span></button></th>
-            <th aria-sort="none"><button class="sort" data-key="updated">Updated<span class="arrow"></span></button></th>
+            <th class="col" data-key="owner" aria-sort="none" tabindex="0" role="button"><span class="head-label"></span><span class="arrow"></span></th>
+            <th class="col" data-key="name" aria-sort="none" tabindex="0" role="button"><span class="head-label"></span><span class="arrow"></span></th>
+            <th class="col" data-key="visibility" aria-sort="none" tabindex="0" role="button"><span class="head-label"></span><span class="arrow"></span></th>
+            <th class="col" data-key="language" aria-sort="none" tabindex="0" role="button"><span class="head-label"></span><span class="arrow"></span></th>
+            <th class="col" data-key="stars" aria-sort="none" tabindex="0" role="button"><span class="head-label"></span><span class="arrow"></span></th>
+            <th class="col" data-key="forks" aria-sort="none" tabindex="0" role="button"><span class="head-label"></span><span class="arrow"></span></th>
+            <th class="col" data-key="license" aria-sort="none" tabindex="0" role="button"><span class="head-label"></span><span class="arrow"></span></th>
+            <th class="col" data-key="updated" aria-sort="none" tabindex="0" role="button"><span class="head-label"></span><span class="arrow"></span></th>
           </tr>
         </thead>
         <tbody id="repo-rows"></tbody>

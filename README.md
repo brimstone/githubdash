@@ -19,11 +19,12 @@ plus one serverless function that holds the OAuth client secret.
 4. The page fetches `/user` and `/user/repos` (paginated, 100 per page, sorted
    by last updated) and renders them in a spreadsheet-style table: row numbers
    in a gutter column, gridlines on every cell, right-aligned numeric columns.
-   On narrow viewports the table reflows into stacked cards with a sort bar
-   instead of horizontal scrolling.
-   Every column can be filtered by value using its own multi-select box;
-   selected values within a column are OR-ed and columns are AND-ed, with a
-   "Filter (n)" summary and a clear action.
+   On desktop viewports, clicking a column heading opens a popup with sort
+   choices and that column's filter values; the heading shows a dot while the
+   column is filtered. On narrow viewports the table reflows into stacked
+   cards with a sort bar and a filter panel instead: selected values within a
+   column are OR-ed and columns are AND-ed, with a "Filter (n)" summary and a
+   clear action.
 
 The access token is never logged or stored server-side.
 
@@ -63,7 +64,9 @@ Then register `http://localhost:3000/` as a callback URL on the OAuth app.
 ## Files
 
 - `index.html` - page structure and views (login, repos, loading, error)
-- `app.js` - OAuth redirect flow, state check, code exchange, table render
+- `app.js` - OAuth redirect flow, state check, code exchange, table render,
+  column-heading filter/sort popups (desktop) and the sort bar / filter panel
+  (narrow)
 - `style.css` - spreadsheet-style table (gridlines, row-number gutter,
   right-aligned numbers), light/dark scheme
 - `api/token.js` - Vercel serverless function: code-to-token exchange

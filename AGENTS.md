@@ -9,7 +9,9 @@ exchange.
 - `index.html` - single page; views toggled by `hidden` (login, repos, loading,
   status)
 - `app.js` - all frontend logic: authorize redirect with `state`, code
-  exchange via `/api/token`, GitHub REST calls, pagination, table render
+  exchange via `/api/token`, GitHub REST calls, pagination, table render,
+  column-heading filter/sort popups (wide viewports) and the sort bar plus
+  filter panel (narrow viewports, below 56rem)
 - `style.css` - system-font styling with a light/dark scheme
 - `api/token.js` - Vercel serverless function; exchanges the OAuth code for a
   token using `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` env vars

@@ -112,16 +112,6 @@ function sortedRepos() {
   });
 }
 
-function updateSortIndicators() {
-  for (const th of document.querySelectorAll("th")) {
-    const btn = th.querySelector("button.sort");
-    if (!btn) continue;
-    const active = btn.dataset.key === sortKey;
-    th.setAttribute("aria-sort", active ? (sortDir === 1 ? "ascending" : "descending") : "none");
-    btn.querySelector(".arrow").textContent = active ? (sortDir === 1 ? " ▲" : " ▼") : "";
-  }
-}
-
 function renderRepos(repos) {
   const tbody = document.getElementById("repo-rows");
   tbody.textContent = "";
@@ -214,22 +204,27 @@ const SORT_LABELS = {
 
 for (const key of Object.keys(SORT_LABELS)) filters[key] = new Set();
 
+// Narrow viewports get a sort bar instead of the table headers; wide ones
+// get a filter/sort popup opened from the column heading. Both share
+// applySort().
+function applySort(key) {
+  if (key === sortKey) {
+    sortDir = -sortDir;
+  } else {
+    sortKey = key;
+    // Numeric columns start descending (most first), text columns ascending.
+    sortDir = NUMERIC_KEYS.has(key) ? -1 : 1;
+  }
+  renderTable();
+}
+
 const sortBar = document.getElementById("sort-mobile");
 const NARROW = window.matchMedia("(max-width: 56rem)");
 
-for (const [key, label] of Object.entries(SORT_LABELS)) {
+for (const [key] of Object.entries(SORT_LABELS)) {
   const btn = document.createElement("button");
   btn.dataset.key = key;
-  btn.addEventListener("click", () => {
-    if (key === sortKey) {
-      sortDir = -sortDir;
-    } else {
-      sortKey = key;
-      // Numeric columns start descending (most first), text columns ascending.
-      sortDir = NUMERIC_KEYS.has(key) ? -1 : 1;
-    }
-    renderTable();
-  });
+  btn.addEventListener("click", () => applySort(key));
   sortBar.append(btn);
 }
 
@@ -243,11 +238,155 @@ function updateSortBar() {
   }
 }
 
-if (NARROW.addEventListener) NARROW.addEventListener("change", updateSortBar);
+if (NARROW.addEventListener) NARROW.addEventListener("change", renderTable);
 
-// Filter panel: one multi-select per table column. Built from the loaded
-// repos, so options always match real data. Selections persist across
-// re-renders; the panel itself is rebuilt only when the repo set changes.
+// Column-heading popup: sort options on top, then the column's filter
+// values as checkboxes. One popup instance is moved under whichever heading
+// opened it; only reachable on wide viewports, where the headings are visible.
+const headerPop = document.getElementById("header-pop");
+const columnHeads = [...document.querySelectorAll("th.col")];
+let openPopKey = null;
+
+function buildColumnPopup(key) {
+  headerPop.textContent = "";
+
+  for (const dir of [1, -1]) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pop-sort";
+    btn.dataset.key = key;
+    btn.dataset.dir = String(dir);
+    btn.textContent =
+      (dir === 1 ? "Sort " : "Sort ") + filterLabel(key) + (dir === 1 ? " ascending" : " descending");
+    btn.addEventListener("click", () => {
+      sortKey = key;
+      sortDir = dir;
+      closeColumnPopup();
+      renderTable();
+    });
+    headerPop.append(btn);
+  }
+
+  const values = [...new Set(allRepos.map(FILTER_VALUES[key]))].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true })
+  );
+  const list = document.createElement("div");
+  list.className = "pop-values";
+  for (const value of values) {
+    const label = document.createElement("label");
+    label.className = "pop-value";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = value;
+    box.checked = filters[key].has(value);
+    box.addEventListener("change", () => {
+      const set = new Set(filters[key]);
+      if (box.checked) set.add(value);
+      else set.delete(value);
+      filters[key] = set;
+      updateColumnHead(key);
+      renderTable();
+    });
+    label.append(box, document.createTextNode(value));
+    list.append(label);
+  }
+  headerPop.append(list);
+
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.className = "btn ghost pop-clear";
+  clear.textContent = "Clear filter";
+  clear.addEventListener("click", () => {
+    filters[key].clear();
+    closeColumnPopup();
+    renderTable();
+  });
+  headerPop.append(clear);
+}
+
+function placeColumnPopup(th) {
+  headerPop.hidden = false;
+  headerPop.style.visibility = "hidden";
+  const rect = th.getBoundingClientRect();
+  const pop = headerPop.getBoundingClientRect();
+  const left = Math.max(
+    8,
+    Math.min(rect.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - pop.width - 8)
+  );
+  headerPop.style.left = left + "px";
+  headerPop.style.top = rect.bottom + window.scrollY + 4 + "px";
+  headerPop.style.visibility = "";
+}
+
+function openColumnPopup(th) {
+  openPopKey = th.dataset.key;
+  buildColumnPopup(openPopKey);
+  placeColumnPopup(th);
+  const first = headerPop.querySelector("input, button");
+  if (first) first.focus();
+}
+
+function closeColumnPopup() {
+  openPopKey = null;
+  headerPop.hidden = true;
+}
+
+function toggleColumnPopup(th) {
+  if (openPopKey === th.dataset.key) closeColumnPopup();
+  else openColumnPopup(th);
+}
+
+for (const th of columnHeads) {
+  th.addEventListener("click", (event) => {
+    if (event.target.closest("input")) return;
+    toggleColumnPopup(th);
+  });
+  th.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      toggleColumnPopup(th);
+    }
+  });
+}
+
+document.addEventListener("click", (event) => {
+  if (!headerPop.hidden && !event.target.closest("#header-pop, th.col")) {
+    closeColumnPopup();
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !headerPop.hidden) closeColumnPopup();
+});
+
+window.addEventListener("resize", () => {
+  if (!headerPop.hidden) closeColumnPopup();
+});
+
+// Heading label, sort arrow, and a dot while any of its values are selected.
+function updateColumnHead(key) {
+  const th = columnHeads.find((head) => head.dataset.key === key);
+  if (!th) return;
+  const active = filters[key].size > 0;
+  th.classList.toggle("filtered", active);
+  th.querySelector(".head-label").textContent = filterLabel(key);
+  th.querySelector(".arrow").textContent =
+    key === sortKey ? (sortDir === 1 ? " ▲" : " ▼") : "";
+  th.setAttribute("aria-sort", key === sortKey ? (sortDir === 1 ? "ascending" : "descending") : "none");
+  th.setAttribute(
+    "aria-label",
+    filterLabel(key) +
+      (key === sortKey ? (sortDir === 1 ? ", sorted ascending" : ", sorted descending") : "") +
+      (active ? ", " + filters[key].size + " value(s) selected" : "") +
+      ", filter and sort"
+  );
+}
+
+// Filter panel: one multi-select per table column. Used only on narrow
+// viewports, where the table headers (and their popups) are hidden. Built
+// from the loaded repos, so options always match real data. Selections
+// persist across re-renders; the panel itself is rebuilt only when the repo
+// set changes.
 const filterBox = document.getElementById("filter-box");
 const filterCols = document.getElementById("filter-cols");
 const filterSummary = document.getElementById("filter-summary");
@@ -293,10 +432,19 @@ function buildFilterPanel() {
   }
 }
 
+// On wide viewports the headings carry the filters, so the summary is only
+// a count of what is selected; the per-column selects below serve narrow
+// viewports, where the headings are hidden.
 function updateFilterChrome() {
   const count = Object.values(filters).reduce((n, set) => n + set.size, 0);
   filterSummary.textContent = count === 0 ? "Filter" : "Filter (" + count + ")";
   filterClear.hidden = count === 0;
+  // Keep the panel selects in step with filters set from elsewhere (the
+  // heading popups, or the clear buttons).
+  for (const select of filterCols.querySelectorAll("select")) {
+    const set = filters[select.dataset.key];
+    for (const opt of select.options) opt.selected = set.has(opt.value);
+  }
 }
 
 filterClear.addEventListener("click", () => {
@@ -307,7 +455,7 @@ filterClear.addEventListener("click", () => {
   renderTable();
 });
 
-// Rebuild options when the repo set changes; keep checkbox state otherwise.
+// Rebuild options when the repo set changes; keep selection state otherwise.
 let filterBuiltFor = null;
 function refreshFilterPanel() {
   if (filterBuiltFor !== allRepos) {
@@ -318,24 +466,10 @@ function refreshFilterPanel() {
 }
 
 function renderTable() {
-  updateSortIndicators();
+  for (const th of columnHeads) updateColumnHead(th.dataset.key);
   updateSortBar();
   refreshFilterPanel();
   renderRepos(sortedRepos());
-}
-
-for (const btn of document.querySelectorAll("th button.sort")) {
-  btn.addEventListener("click", () => {
-    const key = btn.dataset.key;
-    if (key === sortKey) {
-      sortDir = -sortDir;
-    } else {
-      sortKey = key;
-      // Numeric columns start descending (most first), text columns ascending.
-      sortDir = NUMERIC_KEYS.has(key) ? -1 : 1;
-    }
-    renderTable();
-  });
 }
 
 async function afterLogin() {
