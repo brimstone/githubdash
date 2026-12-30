@@ -54,6 +54,43 @@ function formatDate(iso) {
   return new Date(iso).toLocaleDateString();
 }
 
+let sortKey = "updated";
+let sortDir = -1;
+let allRepos = [];
+
+const SORTERS = {
+  name: (r) => r.full_name.toLowerCase(),
+  visibility: (r) => r.private ? 1 : 0,
+  language: (r) => r.language || "",
+  stars: (r) => r.stargazers_count,
+  forks: (r) => r.forks_count,
+  license: (r) => (r.license && r.license.spdx_id) || "",
+  updated: (r) => Date.parse(r.updated_at),
+};
+
+function sortedRepos() {
+  const get = SORTERS[sortKey];
+  return [...allRepos].sort((a, b) => {
+    const av = get(a);
+    const bv = get(b);
+    let cmp;
+    if (typeof av === "string") cmp = av.localeCompare(bv);
+    else cmp = av - bv;
+    if (cmp === 0) cmp = a.full_name.localeCompare(b.full_name);
+    return cmp * sortDir;
+  });
+}
+
+function updateSortIndicators() {
+  for (const th of document.querySelectorAll("th")) {
+    const btn = th.querySelector("button.sort");
+    if (!btn) continue;
+    const active = btn.dataset.key === sortKey;
+    th.setAttribute("aria-sort", active ? (sortDir === 1 ? "ascending" : "descending") : "none");
+    btn.querySelector(".arrow").textContent = active ? (sortDir === 1 ? " ▲" : " ▼") : "";
+  }
+}
+
 function renderRepos(repos) {
   const tbody = document.getElementById("repo-rows");
   tbody.textContent = "";
@@ -78,10 +115,13 @@ function renderRepos(repos) {
     const forks = document.createElement("td");
     forks.textContent = repo.forks_count;
 
+    const license = document.createElement("td");
+    license.textContent = (repo.license && repo.license.spdx_id) || "-";
+
     const updated = document.createElement("td");
     updated.textContent = formatDate(repo.updated_at);
 
-    tr.append(name, visibility, language, stars, forks, updated);
+    tr.append(name, visibility, language, stars, forks, license, updated);
     tbody.append(tr);
   }
   document.getElementById("repo-note").textContent =
@@ -104,7 +144,29 @@ async function loadRepos(token, user) {
   }
   document.getElementById("whoami").textContent = user.login;
   show("repos");
-  renderRepos(repos);
+  allRepos = repos;
+  renderTable();
+}
+
+function renderTable() {
+  updateSortIndicators();
+  renderRepos(sortedRepos());
+}
+
+const NUMERIC_KEYS = new Set(["stars", "forks", "updated"]);
+
+for (const btn of document.querySelectorAll("button.sort")) {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.key;
+    if (key === sortKey) {
+      sortDir = -sortDir;
+    } else {
+      sortKey = key;
+      // Numeric columns start descending (most first), text columns ascending.
+      sortDir = NUMERIC_KEYS.has(key) ? -1 : 1;
+    }
+    renderTable();
+  });
 }
 
 async function afterLogin() {
