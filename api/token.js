@@ -4,7 +4,7 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { code, redirectUri } = req.body || {};
+  const { code, redirect_uri: redirectUri } = req.body || {};
   if (!code || !redirectUri) {
     res.status(400).json({ error: "Missing code or redirect_uri" });
     return;
