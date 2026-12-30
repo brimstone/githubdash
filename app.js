@@ -238,8 +238,8 @@ function updateSortBar() {
 
 if (NARROW.addEventListener) NARROW.addEventListener("change", updateSortBar);
 
-// Filter panel: one column of checkboxes per table column. Built from the
-// loaded repos, so options always match real data. Values persist across
+// Filter panel: one multi-select per table column. Built from the loaded
+// repos, so options always match real data. Selections persist across
 // re-renders; the panel itself is rebuilt only when the repo set changes.
 const filterBox = document.getElementById("filter-box");
 const filterCols = document.getElementById("filter-cols");
@@ -259,27 +259,29 @@ function buildFilterPanel() {
     );
     if (values.length === 0) continue;
 
-    const group = document.createElement("fieldset");
+    const group = document.createElement("div");
     group.className = "filter-group";
-    const legend = document.createElement("legend");
-    legend.textContent = filterLabel(key);
-    group.append(legend);
-
+    const label = document.createElement("label");
+    label.textContent = filterLabel(key);
+    const select = document.createElement("select");
+    select.multiple = true;
+    select.size = Math.min(values.length, 6);
+    select.dataset.key = key;
+    select.setAttribute("aria-label", "Filter by " + filterLabel(key));
     for (const value of values) {
-      const label = document.createElement("label");
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.dataset.key = key;
-      cb.value = value;
-      cb.checked = filters[key].has(value);
-      cb.addEventListener("change", () => {
-        if (cb.checked) filters[key].add(value);
-        else filters[key].delete(value);
-        renderTable();
-      });
-      label.append(cb, document.createTextNode(" " + value));
-      group.append(label);
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = value;
+      opt.selected = filters[key].has(value);
+      select.append(opt);
     }
+    select.addEventListener("change", () => {
+      filters[key] = new Set(
+        [...select.selectedOptions].map((opt) => opt.value)
+      );
+      renderTable();
+    });
+    group.append(label, select);
     filterCols.append(group);
   }
 }
@@ -292,7 +294,9 @@ function updateFilterChrome() {
 
 filterClear.addEventListener("click", () => {
   for (const set of Object.values(filters)) set.clear();
-  for (const cb of filterCols.querySelectorAll("input")) cb.checked = false;
+  for (const select of filterCols.querySelectorAll("select")) {
+    for (const opt of select.options) opt.selected = false;
+  }
   renderTable();
 });
 

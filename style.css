@@ -176,8 +176,8 @@ a:focus-visible {
   }
 }
 
-/* Filter panel: collapsible, one fieldset per column, checkboxes are the
-   multi-select. Hidden by default; opened via the summary. */
+/* Filter panel: collapsible, one multi-select per column. Hidden by
+   default; opened via the summary. */
 #filter-box {
   margin: 0.75rem 0;
 }
@@ -212,33 +212,39 @@ a:focus-visible {
 }
 
 .filter-group {
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
   min-width: 0;
 }
 
-.filter-group legend {
+.filter-group label {
+  display: block;
   font-weight: 600;
   font-size: 0.85rem;
-  padding: 0 0.3rem;
+  margin-bottom: 0.25rem;
 }
 
-.filter-group label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 32px;
-  cursor: pointer;
-  overflow-wrap: anywhere;
+.filter-group select {
+  font: inherit;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
 }
 
-.filter-group input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  accent-color: var(--accent);
+.filter-group select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.filter-group option {
+  padding: 0.25rem 0.4rem;
+}
+
+.filter-group option:checked {
+  background: var(--accent);
+  color: #fff;
 }
 
 .filter-actions {
