@@ -125,8 +125,12 @@ function updateSortIndicators() {
 function renderRepos(repos) {
   const tbody = document.getElementById("repo-rows");
   tbody.textContent = "";
-  for (const repo of repos) {
+  repos.forEach((repo, index) => {
     const tr = document.createElement("tr");
+
+    const rownum = document.createElement("td");
+    rownum.className = "rownum";
+    rownum.textContent = index + 1;
 
     const name = document.createElement("td");
     name.dataset.label = "Repository";
@@ -149,10 +153,12 @@ function renderRepos(repos) {
 
     const stars = document.createElement("td");
     stars.dataset.label = "Stars";
+    stars.className = "num";
     stars.textContent = repo.stargazers_count;
 
     const forks = document.createElement("td");
     forks.dataset.label = "Forks";
+    forks.className = "num";
     forks.textContent = repo.forks_count;
 
     const license = document.createElement("td");
@@ -161,11 +167,12 @@ function renderRepos(repos) {
 
     const updated = document.createElement("td");
     updated.dataset.label = "Updated";
+    updated.className = "num";
     updated.textContent = formatDate(repo.updated_at);
 
-    tr.append(name, owner, visibility, language, stars, forks, license, updated);
+    tr.append(rownum, name, owner, visibility, language, stars, forks, license, updated);
     tbody.append(tr);
-  }
+  });
   document.getElementById("repo-note").textContent =
     repos.length + (repos.length === allRepos.length
       ? " repositories"

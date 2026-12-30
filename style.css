@@ -4,7 +4,10 @@
   --muted: #59636e;
   --border: #d1d9e0;
   --accent: #0969da;
-  --row-alt: #eef1f4;
+  --sheet: #ffffff;
+  --grid: #d8dee4;
+  --gutter: #f0f2f5;
+  --gutter-fg: #57606a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -14,7 +17,10 @@
     --muted: #9198a1;
     --border: #3d444d;
     --accent: #4493f8;
-    --row-alt: #151b23;
+    --sheet: #10161d;
+    --grid: #2d333b;
+    --gutter: #1a212a;
+    --gutter-fg: #9198a1;
   }
 }
 
@@ -29,9 +35,9 @@ body {
 }
 
 .wrap {
-  max-width: 60rem;
+  max-width: 72rem;
   margin: 0 auto;
-  padding: 2rem 1rem calc(4rem + env(safe-area-inset-bottom));
+  padding: 1.5rem 1rem calc(4rem + env(safe-area-inset-bottom));
 }
 
 h1 {
@@ -85,28 +91,76 @@ h1 {
 
 .table-scroll {
   overflow-x: auto;
+  border: 1px solid var(--grid);
+  background: var(--sheet);
 }
 
 table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.9rem;
 }
 
+/* Every cell carries a right/bottom gridline; the table border closes the
+   far edge. No zebra striping: a spreadsheet reads rows by gridlines. */
 th, td {
   text-align: left;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--border);
+  padding: 0.4rem 0.75rem;
+  border-right: 1px solid var(--grid);
+  border-bottom: 1px solid var(--grid);
+  white-space: nowrap;
+}
+
+th:last-child, td:last-child {
+  border-right: 0;
+}
+
+thead th {
+  background: var(--gutter);
+  color: var(--gutter-fg);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Row-number gutter, like a sheet's left column. */
+th.rownum-col, td.rownum {
+  width: 1%;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+  background: var(--gutter);
+  color: var(--gutter-fg);
+  font-size: 0.78rem;
+  text-align: center;
+  user-select: none;
+}
+
+td.rownum {
+  border-right-color: var(--grid);
+}
+
+/* Numeric columns right-align, digits line up like a column of cells. */
+td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+tbody tr:hover td {
+  background: color-mix(in srgb, var(--accent) 6%, var(--sheet));
+}
+
+tbody tr:hover td.rownum {
+  color: var(--accent);
 }
 
 th button.sort {
   font: inherit;
-  font-weight: 600;
-  color: var(--fg);
+  color: var(--gutter-fg);
   background: transparent;
   border: 0;
   padding: 0;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 th button.sort:hover {
@@ -120,10 +174,7 @@ th button.sort:focus-visible {
 
 th .arrow {
   font-size: 0.7em;
-}
-
-tbody tr:nth-child(even) {
-  background: var(--row-alt);
+  color: var(--accent);
 }
 
 td a {
@@ -157,7 +208,7 @@ a:focus-visible {
 }
 
 .sort-bar button:active {
-  background: var(--row-alt);
+  background: var(--gutter);
 }
 
 .sort-bar button[aria-pressed="true"] {
@@ -283,13 +334,13 @@ a:focus-visible {
     display: block;
     margin: 0.75rem 0;
     padding: 0.25rem 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--bg) !important;
+    border: 1px solid var(--grid);
+    border-radius: 4px;
+    background: var(--sheet) !important;
   }
 
-  tbody tr:nth-child(even) {
-    background: var(--bg) !important;
+  tbody tr:hover td {
+    background: transparent;
   }
 
   tbody td {
@@ -298,9 +349,18 @@ a:focus-visible {
     align-items: baseline;
     gap: 1rem;
     padding: 0.4rem 0;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--grid);
     text-align: right;
+    white-space: normal;
     min-width: 0;
+  }
+
+  tbody td.rownum {
+    display: none;
+  }
+
+  tbody td.num {
+    font-variant-numeric: tabular-nums;
   }
 
   tbody tr td:last-child {

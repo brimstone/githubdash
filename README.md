@@ -17,8 +17,10 @@ plus one serverless function that holds the OAuth client secret.
    token goes back to the browser and is kept in `sessionStorage`; it is used
    only against api.github.com.
 4. The page fetches `/user` and `/user/repos` (paginated, 100 per page, sorted
-   by last updated) and renders them in a table. On narrow viewports the table
-   reflows into stacked cards with a sort bar instead of horizontal scrolling.
+   by last updated) and renders them in a spreadsheet-style table: row numbers
+   in a gutter column, gridlines on every cell, right-aligned numeric columns.
+   On narrow viewports the table reflows into stacked cards with a sort bar
+   instead of horizontal scrolling.
    Every column can be filtered by value using its own multi-select box;
    selected values within a column are OR-ed and columns are AND-ed, with a
    "Filter (n)" summary and a clear action.
@@ -62,7 +64,8 @@ Then register `http://localhost:3000/` as a callback URL on the OAuth app.
 
 - `index.html` - page structure and views (login, repos, loading, error)
 - `app.js` - OAuth redirect flow, state check, code exchange, table render
-- `style.css` - light/dark styles (follows system preference)
+- `style.css` - spreadsheet-style table (gridlines, row-number gutter,
+  right-aligned numbers), light/dark scheme
 - `api/token.js` - Vercel serverless function: code-to-token exchange
 - `vercel.json` - `cleanUrls` so `/index` resolves without extension
 - `package.json` - project metadata only, no dependencies
