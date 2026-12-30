@@ -98,27 +98,34 @@ function renderRepos(repos) {
     const tr = document.createElement("tr");
 
     const name = document.createElement("td");
+    name.dataset.label = "Repository";
     const link = document.createElement("a");
     link.href = repo.html_url;
     link.textContent = repo.full_name;
     name.append(link);
 
     const visibility = document.createElement("td");
+    visibility.dataset.label = "Visibility";
     visibility.textContent = repo.private ? "Private" : "Public";
 
     const language = document.createElement("td");
+    language.dataset.label = "Language";
     language.textContent = repo.language || "-";
 
     const stars = document.createElement("td");
+    stars.dataset.label = "Stars";
     stars.textContent = repo.stargazers_count;
 
     const forks = document.createElement("td");
+    forks.dataset.label = "Forks";
     forks.textContent = repo.forks_count;
 
     const license = document.createElement("td");
+    license.dataset.label = "License";
     license.textContent = (repo.license && repo.license.spdx_id) || "-";
 
     const updated = document.createElement("td");
+    updated.dataset.label = "Updated";
     updated.textContent = formatDate(repo.updated_at);
 
     tr.append(name, visibility, language, stars, forks, license, updated);
@@ -150,12 +157,54 @@ async function loadRepos(token, user) {
 
 function renderTable() {
   updateSortIndicators();
+  updateSortBar();
   renderRepos(sortedRepos());
 }
 
 const NUMERIC_KEYS = new Set(["stars", "forks", "updated"]);
 
-for (const btn of document.querySelectorAll("button.sort")) {
+const SORT_LABELS = {
+  name: "Name",
+  visibility: "Visibility",
+  language: "Language",
+  stars: "Stars",
+  forks: "Forks",
+  license: "License",
+  updated: "Updated",
+};
+
+const sortBar = document.getElementById("sort-mobile");
+const NARROW = window.matchMedia("(max-width: 56rem)");
+
+for (const [key, label] of Object.entries(SORT_LABELS)) {
+  const btn = document.createElement("button");
+  btn.dataset.key = key;
+  btn.addEventListener("click", () => {
+    if (key === sortKey) {
+      sortDir = -sortDir;
+    } else {
+      sortKey = key;
+      // Numeric columns start descending (most first), text columns ascending.
+      sortDir = NUMERIC_KEYS.has(key) ? -1 : 1;
+    }
+    renderTable();
+  });
+  sortBar.append(btn);
+}
+
+function updateSortBar() {
+  sortBar.hidden = !NARROW.matches;
+  for (const btn of sortBar.children) {
+    const active = btn.dataset.key === sortKey;
+    btn.setAttribute("aria-pressed", active);
+    btn.textContent =
+      SORT_LABELS[btn.dataset.key] + (active ? (sortDir === 1 ? " ▲" : " ▼") : "");
+  }
+}
+
+if (NARROW.addEventListener) NARROW.addEventListener("change", updateSortBar);
+
+for (const btn of document.querySelectorAll("th button.sort")) {
   btn.addEventListener("click", () => {
     const key = btn.dataset.key;
     if (key === sortKey) {

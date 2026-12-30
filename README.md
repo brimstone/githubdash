@@ -17,7 +17,8 @@ plus one serverless function that holds the OAuth client secret.
    token goes back to the browser and is kept in `sessionStorage`; it is used
    only against api.github.com.
 4. The page fetches `/user` and `/user/repos` (paginated, 100 per page, sorted
-   by last updated) and renders them in a table.
+   by last updated) and renders them in a table. On narrow viewports the table
+   reflows into stacked cards with a sort bar instead of horizontal scrolling.
 
 The access token is never logged or stored server-side.
 
