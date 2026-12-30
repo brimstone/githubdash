@@ -60,6 +60,7 @@ let allRepos = [];
 
 const SORTERS = {
   name: (r) => r.full_name.toLowerCase(),
+  owner: (r) => (r.owner && r.owner.login || "").toLowerCase(),
   visibility: (r) => r.private ? 1 : 0,
   language: (r) => r.language || "",
   stars: (r) => r.stargazers_count,
@@ -104,6 +105,10 @@ function renderRepos(repos) {
     link.textContent = repo.full_name;
     name.append(link);
 
+    const owner = document.createElement("td");
+    owner.dataset.label = "Org";
+    owner.textContent = (repo.owner && repo.owner.login) || "-";
+
     const visibility = document.createElement("td");
     visibility.dataset.label = "Visibility";
     visibility.textContent = repo.private ? "Private" : "Public";
@@ -128,7 +133,7 @@ function renderRepos(repos) {
     updated.dataset.label = "Updated";
     updated.textContent = formatDate(repo.updated_at);
 
-    tr.append(name, visibility, language, stars, forks, license, updated);
+    tr.append(name, owner, visibility, language, stars, forks, license, updated);
     tbody.append(tr);
   }
   document.getElementById("repo-note").textContent =
@@ -165,6 +170,7 @@ const NUMERIC_KEYS = new Set(["stars", "forks", "updated"]);
 
 const SORT_LABELS = {
   name: "Name",
+  owner: "Org",
   visibility: "Visibility",
   language: "Language",
   stars: "Stars",
