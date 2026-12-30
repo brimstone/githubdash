@@ -19,6 +19,9 @@ plus one serverless function that holds the OAuth client secret.
 4. The page fetches `/user` and `/user/repos` (paginated, 100 per page, sorted
    by last updated) and renders them in a table. On narrow viewports the table
    reflows into stacked cards with a sort bar instead of horizontal scrolling.
+   Every column can be filtered by value; checkboxes within a column are
+   OR-ed and columns are AND-ed, with a "Filter (n)" summary and a clear
+   action.
 
 The access token is never logged or stored server-side.
 

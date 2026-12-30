@@ -176,9 +176,78 @@ a:focus-visible {
   }
 }
 
-/* Narrow viewport: the 7-column table reflows into stacked cards, one per
+/* Filter panel: collapsible, one fieldset per column, checkboxes are the
+   multi-select. Hidden by default; opened via the summary. */
+#filter-box {
+  margin: 0.75rem 0;
+}
+
+#filter-box > summary {
+  display: inline-block;
+  min-height: 44px;
+  line-height: 44px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+#filter-box > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#filter-box[open] > summary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.filter-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.filter-group {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.filter-group legend {
+  font-weight: 600;
+  font-size: 0.85rem;
+  padding: 0 0.3rem;
+}
+
+.filter-group label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 32px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.filter-group input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.filter-actions {
+  margin-top: 0.75rem;
+}
+
+/* Narrow viewport: the table reflows into stacked cards, one per
    repository, sorted by the sort bar. No horizontal scrolling, every value
-   gets a visible label. The breakpoint sits where 7 columns of readable
+   gets a visible label. The breakpoint sits where the columns of readable
    text stop fitting, not at a device width. */
 @media (max-width: 56rem) {
   .table-scroll {

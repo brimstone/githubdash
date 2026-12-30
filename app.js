@@ -57,6 +57,11 @@ function formatDate(iso) {
 let sortKey = "updated";
 let sortDir = -1;
 let allRepos = [];
+// Active filter values per column key, filled in below once SORT_LABELS
+// exists; a column with an empty Set is unfiltered. Values are the display
+// strings from FILTER_VALUES, so what the user selects is exactly what a
+// repo must have.
+const filters = {};
 
 const SORTERS = {
   name: (r) => r.full_name.toLowerCase(),
@@ -69,9 +74,34 @@ const SORTERS = {
   updated: (r) => Date.parse(r.updated_at),
 };
 
+// Display value of a repo for a column key. These strings are what the
+// filter checkboxes offer and what rows must match.
+const FILTER_VALUES = {
+  name: (r) => r.full_name,
+  owner: (r) => (r.owner && r.owner.login) || "-",
+  visibility: (r) => (r.private ? "Private" : "Public"),
+  language: (r) => r.language || "-",
+  stars: (r) => String(r.stargazers_count),
+  forks: (r) => String(r.forks_count),
+  license: (r) => (r.license && r.license.spdx_id) || "-",
+  updated: (r) => formatDate(r.updated_at),
+};
+
+function passesFilters(repo) {
+  for (const key of Object.keys(filters)) {
+    const set = filters[key];
+    if (set.size > 0 && !set.has(FILTER_VALUES[key](repo))) return false;
+  }
+  return true;
+}
+
+function filteredRepos() {
+  return allRepos.filter(passesFilters);
+}
+
 function sortedRepos() {
   const get = SORTERS[sortKey];
-  return [...allRepos].sort((a, b) => {
+  return filteredRepos().sort((a, b) => {
     const av = get(a);
     const bv = get(b);
     let cmp;
@@ -137,7 +167,9 @@ function renderRepos(repos) {
     tbody.append(tr);
   }
   document.getElementById("repo-note").textContent =
-    repos.length + " repositories";
+    repos.length + (repos.length === allRepos.length
+      ? " repositories"
+      : " of " + allRepos.length + " repositories (filtered)");
 }
 
 async function loadRepos(token, user) {
@@ -160,12 +192,6 @@ async function loadRepos(token, user) {
   renderTable();
 }
 
-function renderTable() {
-  updateSortIndicators();
-  updateSortBar();
-  renderRepos(sortedRepos());
-}
-
 const NUMERIC_KEYS = new Set(["stars", "forks", "updated"]);
 
 const SORT_LABELS = {
@@ -178,6 +204,8 @@ const SORT_LABELS = {
   license: "License",
   updated: "Updated",
 };
+
+for (const key of Object.keys(SORT_LABELS)) filters[key] = new Set();
 
 const sortBar = document.getElementById("sort-mobile");
 const NARROW = window.matchMedia("(max-width: 56rem)");
@@ -209,6 +237,81 @@ function updateSortBar() {
 }
 
 if (NARROW.addEventListener) NARROW.addEventListener("change", updateSortBar);
+
+// Filter panel: one column of checkboxes per table column. Built from the
+// loaded repos, so options always match real data. Values persist across
+// re-renders; the panel itself is rebuilt only when the repo set changes.
+const filterBox = document.getElementById("filter-box");
+const filterCols = document.getElementById("filter-cols");
+const filterSummary = document.getElementById("filter-summary");
+const filterClear = document.getElementById("filter-clear");
+
+function filterLabel(key) {
+  // "name" sorts by full name but the column shows repositories.
+  return key === "name" ? "Repository" : SORT_LABELS[key];
+}
+
+function buildFilterPanel() {
+  filterCols.textContent = "";
+  for (const key of Object.keys(FILTER_VALUES)) {
+    const values = [...new Set(allRepos.map(FILTER_VALUES[key]))].sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true })
+    );
+    if (values.length === 0) continue;
+
+    const group = document.createElement("fieldset");
+    group.className = "filter-group";
+    const legend = document.createElement("legend");
+    legend.textContent = filterLabel(key);
+    group.append(legend);
+
+    for (const value of values) {
+      const label = document.createElement("label");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.dataset.key = key;
+      cb.value = value;
+      cb.checked = filters[key].has(value);
+      cb.addEventListener("change", () => {
+        if (cb.checked) filters[key].add(value);
+        else filters[key].delete(value);
+        renderTable();
+      });
+      label.append(cb, document.createTextNode(" " + value));
+      group.append(label);
+    }
+    filterCols.append(group);
+  }
+}
+
+function updateFilterChrome() {
+  const count = Object.values(filters).reduce((n, set) => n + set.size, 0);
+  filterSummary.textContent = count === 0 ? "Filter" : "Filter (" + count + ")";
+  filterClear.hidden = count === 0;
+}
+
+filterClear.addEventListener("click", () => {
+  for (const set of Object.values(filters)) set.clear();
+  for (const cb of filterCols.querySelectorAll("input")) cb.checked = false;
+  renderTable();
+});
+
+// Rebuild options when the repo set changes; keep checkbox state otherwise.
+let filterBuiltFor = null;
+function refreshFilterPanel() {
+  if (filterBuiltFor !== allRepos) {
+    filterBuiltFor = allRepos;
+    buildFilterPanel();
+  }
+  updateFilterChrome();
+}
+
+function renderTable() {
+  updateSortIndicators();
+  updateSortBar();
+  refreshFilterPanel();
+  renderRepos(sortedRepos());
+}
 
 for (const btn of document.querySelectorAll("th button.sort")) {
   btn.addEventListener("click", () => {
