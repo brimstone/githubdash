@@ -1,44 +1,64 @@
 # githubdash
 
-A single static page that signs in with GitHub (OAuth implicit flow) and lists
-the signed-in user's repositories in a table. No backend; everything runs in
-the browser and talks directly to api.github.com.
-
-Hosted at https://brimstone.github.io/githubdash/
+A web app that signs in with GitHub (OAuth authorization-code flow) and lists
+the signed-in user's repositories in a table. Hosted on Vercel: static frontend
+plus one serverless function that holds the OAuth client secret.
 
 ## How it works
 
 1. Click "Login with GitHub", which redirects to
-   `https://github.com/login/oauth/authorize` with client id
-   `Iv23liaeNUrMqK8AOlXW`, scope `repo`, and the redirect URI
-   `https://brimstone.github.io/githubdash/`.
-2. GitHub redirects back with the access token in the URL fragment.
-3. The token is kept in `sessionStorage` and used to fetch `/user` and
-   `/user/repos` (paginated, 100 per page), sorted by last updated.
+   `https://github.com/login/oauth/authorize` with the client id
+   `Iv23liaeNUrMqK8AOlXW`, scope `repo`, a random `state`, and the redirect
+   URI set to the current origin + path (e.g. `https://githubdash.vercel.app/`).
+2. GitHub redirects back with `?code=...&state=...`. The page validates the
+   state against `sessionStorage` and POSTs the code to `/api/token`.
+3. `api/token.js` (Vercel serverless function) exchanges the code for an access
+   token using `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` env vars. The
+   token goes back to the browser and is kept in `sessionStorage`; it is used
+   only against api.github.com.
+4. The page fetches `/user` and `/user/repos` (paginated, 100 per page, sorted
+   by last updated) and renders them in a table.
 
-## GitHub app configuration
+The access token is never logged or stored server-side.
 
-In the OAuth App settings (Developer settings > OAuth Apps), set the
-**Authorization callback URL** to:
+## Vercel deployment
+
+1. Import the repo in Vercel (or `vercel` CLI). No build settings needed:
+   static files at the root, one function in `api/`.
+2. Set environment variables in the project settings:
+   - `GITHUB_CLIENT_ID` = `Iv23liaeNUrMqK8AOlXW`
+   - `GITHUB_CLIENT_SECRET` = the app's client secret
+3. In the GitHub OAuth App settings, add the deployed URL (with trailing
+   slash) as an **Authorization callback URL**, e.g.
+   `https://<your-project>.vercel.app/`
+4. Deploy. The redirect URI is derived from the page origin at runtime, so
+   preview deployments work too, as long as their URLs are registered as
+   callback URLs (or use the production URL only).
+
+## GitHub app configuration note
+
+This app uses the standard web application flow with a client secret. The
+implicit flow (`response_type=token`) is no longer supported by GitHub, and
+the device flow's endpoints send no CORS headers, so neither works from a
+purely static page. The serverless function is what makes the redirect flow
+possible.
+
+## Local development
+
+Static files can be served by any static server, but `/api/token` needs the
+Vercel runtime (`vercel dev`) to work. For a full local test:
 
 ```
-https://brimstone.github.io/githubdash/
+vercel dev
 ```
 
-It must match `REDIRECT_URI` in `app.js` exactly.
-
-## Local testing
-
-GitHub requires a registered callback URL, so local testing is limited to
-`http://localhost` only if that exact URL is also registered on the OAuth app.
-Otherwise deploy to the gh-pages site first.
-
-```
-python3 -m http.server 8000
-```
+Then register `http://localhost:3000/` as a callback URL on the OAuth app.
 
 ## Files
 
 - `index.html` - page structure and views (login, repos, loading, error)
+- `app.js` - OAuth redirect flow, state check, code exchange, table render
 - `style.css` - light/dark styles (follows system preference)
-- `app.js` - OAuth flow, API calls, table rendering
+- `api/token.js` - Vercel serverless function: code-to-token exchange
+- `vercel.json` - `cleanUrls` so `/index` resolves without extension
+- `package.json` - project metadata only, no dependencies

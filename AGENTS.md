@@ -1,25 +1,36 @@
 # AGENTS.md
 
-Static GitHub dashboard. Plain HTML/CSS/JS, no build step, no dependencies,
-no git repository tracking yet in this checkout.
+GitHub dashboard on Vercel. Static frontend (plain HTML/CSS/JS, no build step,
+no dependencies) plus one serverless function in `api/` for the OAuth code
+exchange.
 
 ## Structure
 
-- `index.html` - single page; four views toggled by `hidden` (login, repos,
-  loading, status)
-- `app.js` - all logic: OAuth authorize redirect, token handling via
-  `sessionStorage`, GitHub REST calls, pagination, table render
+- `index.html` - single page; views toggled by `hidden` (login, repos, loading,
+  status)
+- `app.js` - all frontend logic: authorize redirect with `state`, code
+  exchange via `/api/token`, GitHub REST calls, pagination, table render
 - `style.css` - system-font styling with a light/dark scheme
+- `api/token.js` - Vercel serverless function; exchanges the OAuth code for a
+  token using `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` env vars
+- `vercel.json` - `cleanUrls: true`
 
 ## Conventions
 
 - No frameworks, no build tools. Keep it dependency-free.
-- `CLIENT_ID`, `REDIRECT_URI`, and `SCOPES` are constants at the top of
-  `app.js`; the redirect URI must match the GitHub OAuth App registration
-  exactly.
-- Token never goes to any origin except api.github.com; never log it.
+- `CLIENT_ID` and `SCOPES` are constants at the top of `app.js`. The redirect
+  URI is derived at runtime from `location.origin + location.pathname`, so it
+  must match whatever URL is registered on the GitHub OAuth App (per
+  environment: production, preview, localhost).
+- The client secret lives only in Vercel env vars, never in the repo or in
+  client code.
+- The access token is kept in `sessionStorage`, sent only to api.github.com,
+  never logged.
 
 ## Verification
 
-- No JS toolchain installed in this environment (no node/deno). Review code
-  manually or verify in a browser against the deployed site.
+- No JS toolchain installed in this environment (no node/deno). Frontend logic
+  was smoke-tested in a headless browser against a local static server
+  (state mismatch, callback, error paths all handled).
+- Full flow requires deployment: `vercel dev` locally or push to Vercel, with
+  the callback URL registered on the GitHub OAuth App.

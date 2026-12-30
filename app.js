@@ -1,5 +1,4 @@
 const CLIENT_ID = "Iv23liaeNUrMqK8AOlXW";
-const REDIRECT_URI = "https://brimstone.github.io/githubdash/";
 const SCOPES = "repo";
 const API = "https://api.github.com";
 
@@ -16,15 +15,13 @@ function show(name) {
   }
 }
 
-function authorizeUrl() {
-  const params = new URLSearchParams({
-    client_id: CLIENT_ID,
-    response_type: "token",
-    redirect_uri: REDIRECT_URI,
-    scope: SCOPES,
-    state: crypto.randomUUID(),
-  });
-  return "https://github.com/login/oauth/authorize?" + params;
+function showError(message) {
+  document.getElementById("status-msg").textContent = message;
+  show("status");
+}
+
+function redirectUri() {
+  return location.origin + location.pathname;
 }
 
 async function ghFetch(token, path) {
@@ -38,6 +35,19 @@ async function ghFetch(token, path) {
     throw new Error("GitHub API returned " + res.status + " for " + path);
   }
   return res.json();
+}
+
+async function exchangeCode(code) {
+  const res = await fetch("/api/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, redirect_uri: redirectUri() }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.access_token) {
+    throw new Error(data.error || "Sign-in failed");
+  }
+  return data.access_token;
 }
 
 function formatDate(iso) {
@@ -82,57 +92,81 @@ async function loadRepos(token, user) {
   show("loading");
   document.getElementById("loading-msg").textContent =
     "Loading repositories for " + user.login + "...";
+  const repos = [];
+  for (let page = 1; ; page++) {
+    const batch = await ghFetch(
+      token,
+      "/user/repos?per_page=100&page=" + page +
+      "&sort=updated&affiliation=owner,collaborator,organization_member"
+    );
+    repos.push(...batch);
+    if (batch.length < 100) break;
+  }
+  document.getElementById("whoami").textContent = user.login;
+  show("repos");
+  renderRepos(repos);
+}
+
+async function afterLogin() {
   try {
-    const repos = [];
-    for (let page = 1; ; page++) {
-      const batch = await ghFetch(
-        token,
-        "/user/repos?per_page=100&page=" + page +
-        "&sort=updated&affiliation=owner,collaborator,organization_member"
-      );
-      repos.push(...batch);
-      if (batch.length < 100) break;
-    }
-    document.getElementById("whoami").textContent = user.login;
-    show("repos");
-    renderRepos(repos);
+    const token = sessionStorage.getItem("gh_token");
+    const user = await ghFetch(token, "/user");
+    await loadRepos(token, user);
   } catch (err) {
-    document.getElementById("status-msg").textContent = err.message;
-    show("status");
+    sessionStorage.removeItem("gh_token");
+    showError(err.message + " Sign-in may have expired. Try again.");
   }
 }
 
-function handleCallback() {
-  const hash = new URLSearchParams(location.hash.slice(1));
-  history.replaceState(null, "", location.pathname + location.search);
-  const token = hash.get("access_token");
-  if (!token) return false;
-  sessionStorage.setItem("gh_token", token);
+async function handleCallback() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get("code");
+  const state = params.get("state");
+  if (!code) return false;
+  history.replaceState(null, "", location.pathname);
+
+  const savedState = sessionStorage.getItem("gh_state");
+  sessionStorage.removeItem("gh_state");
+  if (!savedState || savedState !== state) {
+    showError("State mismatch. Please sign in again.");
+    return true;
+  }
+
+  show("loading");
+  document.getElementById("loading-msg").textContent = "Completing sign-in...";
+  try {
+    const token = await exchangeCode(code);
+    sessionStorage.setItem("gh_token", token);
+    await afterLogin();
+  } catch (err) {
+    showError(err.message);
+  }
   return true;
 }
 
 async function boot() {
-  const gotToken = handleCallback();
+  const handled = await handleCallback();
+  if (handled) return;
   const token = sessionStorage.getItem("gh_token");
-  if (!gotToken && !token) {
+  if (!token) {
     show("login");
     return;
   }
   show("loading");
   document.getElementById("loading-msg").textContent = "Checking session...";
-  try {
-    const user = await ghFetch(sessionStorage.getItem("gh_token"), "/user");
-    await loadRepos(sessionStorage.getItem("gh_token"), user);
-  } catch (err) {
-    sessionStorage.removeItem("gh_token");
-    document.getElementById("status-msg").textContent =
-      err.message + " Sign-in may have expired. Try again.";
-    show("status");
-  }
+  await afterLogin();
 }
 
 document.getElementById("login-btn").addEventListener("click", () => {
-  location.assign(authorizeUrl());
+  const state = crypto.randomUUID();
+  sessionStorage.setItem("gh_state", state);
+  const params = new URLSearchParams({
+    client_id: CLIENT_ID,
+    redirect_uri: redirectUri(),
+    scope: SCOPES,
+    state,
+  });
+  location.assign("https://github.com/login/oauth/authorize?" + params);
 });
 
 document.getElementById("logout-btn").addEventListener("click", () => {
