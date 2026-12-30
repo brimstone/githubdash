@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>githubdash</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="head">
+    <h1>githubdash</h1>
+    <p class="sub">Sign in with GitHub to list your repositories.</p>
+  </header>
+
+  <section id="login-view">
+    <p>
+      <button id="login-btn" class="btn">Login with GitHub</button>
+    </p>
+    <p class="fine">Scopes requested: <code>repo</code>. The token stays in your
+    browser and is never sent to any server other than api.github.com.</p>
+  </section>
+
+  <section id="repos-view" hidden>
+    <div class="bar">
+      <p>Signed in as <strong id="whoami"></strong></p>
+      <button id="logout-btn" class="btn ghost">Sign out</button>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Repository</th>
+            <th>Visibility</th>
+            <th>Language</th>
+            <th>Stars</th>
+            <th>Forks</th>
+            <th>Updated</th>
+          </tr>
+        </thead>
+        <tbody id="repo-rows"></tbody>
+      </table>
+    </div>
+    <p id="repo-note" class="fine"></p>
+  </section>
+
+  <section id="status-view" hidden>
+    <p id="status-msg"></p>
+  </section>
+
+  <section id="loading-view" hidden>
+    <p id="loading-msg">Loading...</p>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
