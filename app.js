@@ -19,6 +19,7 @@ function show(name) {
 function authorizeUrl() {
   const params = new URLSearchParams({
     client_id: CLIENT_ID,
+    response_type: "token",
     redirect_uri: REDIRECT_URI,
     scope: SCOPES,
     state: crypto.randomUUID(),
