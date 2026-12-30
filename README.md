@@ -19,6 +19,8 @@ plus one serverless function that holds the OAuth client secret.
 4. The page fetches `/user` and `/user/repos` (paginated, 100 per page, sorted
    by last updated) and renders them in a spreadsheet-style table: row numbers
    in a gutter column, gridlines on every cell, right-aligned numeric columns.
+   Archived repositories get their archive date from a follow-up GraphQL query
+   (`archivedAt`), since the REST API only exposes the archived flag.
    On desktop viewports, clicking a column heading opens a popup with sort
    choices and that column's filter values; the heading shows a dot while the
    column is filtered. On narrow viewports the table reflows into stacked

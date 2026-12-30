@@ -37,6 +37,25 @@ async function ghFetch(token, path) {
   return res.json();
 }
 
+async function graphqlFetch(token, query, variables) {
+  const res = await fetch(API + "/graphql", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!res.ok) {
+    throw new Error("GitHub API returned " + res.status + " for /graphql");
+  }
+  const data = await res.json();
+  if (data.errors) {
+    throw new Error("GraphQL error: " + data.errors[0].message);
+  }
+  return data.data;
+}
+
 async function exchangeCode(code) {
   const res = await fetch("/api/token", {
     method: "POST",
@@ -72,6 +91,7 @@ const SORTERS = {
   forks: (r) => r.forks_count,
   license: (r) => (r.license && r.license.spdx_id) || "",
   updated: (r) => Date.parse(r.updated_at),
+  archived: (r) => (r.archived_at ? Date.parse(r.archived_at) : 0),
 };
 
 // Display value of a repo for a column key. These strings are what the
@@ -85,6 +105,7 @@ const FILTER_VALUES = {
   forks: (r) => String(r.forks_count),
   license: (r) => (r.license && r.license.spdx_id) || "-",
   updated: (r) => formatDate(r.updated_at),
+  archived: (r) => (r.archived_at ? formatDate(r.archived_at) : "-"),
 };
 
 function passesFilters(repo) {
@@ -160,7 +181,12 @@ function renderRepos(repos) {
     updated.className = "num";
     updated.textContent = formatDate(repo.updated_at);
 
-    tr.append(rownum, owner, name, visibility, language, stars, forks, license, updated);
+    const archived = document.createElement("td");
+    archived.dataset.label = "Archived";
+    archived.className = "num";
+    archived.textContent = repo.archived_at ? formatDate(repo.archived_at) : "-";
+
+    tr.append(rownum, owner, name, visibility, language, stars, forks, license, updated, archived);
     tbody.append(tr);
   });
   document.getElementById("repo-note").textContent =
@@ -183,13 +209,37 @@ async function loadRepos(token, user) {
     repos.push(...batch);
     if (batch.length < 100) break;
   }
+  // The REST API exposes an `archived` flag but not the date; the GraphQL
+  // API has `archivedAt` (since 2023-04). Fill it in, 50 repos per query.
+  document.getElementById("loading-msg").textContent =
+    "Loading archive dates...";
+  const ids = repos.filter((r) => r.archived).map((r) => r.node_id);
+  if (ids.length > 0) {
+    for (let i = 0; i < ids.length; i += 50) {
+      const chunk = ids.slice(i, i + 50);
+      const query =
+        "query($ids: [ID!]!) {" +
+        chunk
+          .map(
+            (_, n) =>
+              "r" + n + ": node(id: $ids[" + n + "]) { ... on Repository { archivedAt } }"
+          )
+          .join(" ") +
+        "}";
+      const data = await graphqlFetch(token, query, { ids: chunk });
+      chunk.forEach((id, n) => {
+        const repo = repos.find((r) => r.node_id === id);
+        if (repo && data["r" + n]) repo.archived_at = data["r" + n].archivedAt;
+      });
+    }
+  }
   document.getElementById("whoami").textContent = user.login;
   show("repos");
   allRepos = repos;
   renderTable();
 }
 
-const NUMERIC_KEYS = new Set(["stars", "forks", "updated"]);
+const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived"]);
 
 const SORT_LABELS = {
   owner: "Org",
@@ -200,6 +250,7 @@ const SORT_LABELS = {
   forks: "Forks",
   license: "License",
   updated: "Updated",
+  archived: "Archived",
 };
 
 for (const key of Object.keys(SORT_LABELS)) filters[key] = new Set();
