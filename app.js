@@ -287,6 +287,34 @@ function featureToggle(repo, field, label) {
   return btn;
 }
 
+// The Archived cell of an unarchived repo is a button that opens a native
+// confirm dialog, because archiving changes how the repo behaves and people
+// should not do it by accident. The PATCH flips `archived`; the client stamps
+// its own date rather than waiting for the next GraphQL pass.
+async function confirmArchive(repo, btn) {
+  const ok = confirm(
+    "Archive " + repo.full_name + "?\n\n" +
+    "The repository becomes read-only: no pushes, issues, or pull requests. " +
+    "You can unarchive it later in the repository settings on GitHub."
+  );
+  if (!ok) return;
+  btn.disabled = true;
+  btn.textContent = "...";
+  try {
+    const token = sessionStorage.getItem("gh_token");
+    await ghFetch(token, "/repos/" + repo.owner.login + "/" + repo.name, {
+      method: "PATCH",
+      body: { archived: true },
+    });
+    repo.archived = true;
+    repo.archived_at = new Date().toISOString();
+    renderTable();
+  } catch (err) {
+    btn.textContent = "Failed";
+    btn.disabled = false;
+  }
+}
+
 function renderRepos(repos) {
   const tbody = document.getElementById("repo-rows");
   tbody.textContent = "";
@@ -384,7 +412,25 @@ function renderRepos(repos) {
     const archived = document.createElement("td");
     archived.dataset.label = "Archived";
     archived.className = "num";
-    archived.textContent = repo.archived_at ? formatDate(repo.archived_at) : "-";
+    if (repo.archived) {
+      // The date comes from a GraphQL pass that only runs on load; an
+      // archive made in this session has no date yet.
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "feature-toggle";
+      btn.disabled = true;
+      btn.textContent = "Archived";
+      btn.title = repo.full_name + " is archived";
+      archived.append(btn);
+    } else {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "feature-toggle archive-btn";
+      btn.textContent = "Archive";
+      btn.title = "Archive " + repo.full_name;
+      btn.addEventListener("click", () => confirmArchive(repo, btn));
+      archived.append(btn);
+    }
 
     tr.append(rownum, owner, name, forkOf, visibility, language, stars, forks, license, wikis, issues, openIssues, openPrs, projects, vulns, updated, archived);
     tbody.append(tr);

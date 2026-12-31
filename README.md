@@ -36,7 +36,10 @@ plus one serverless function that holds the OAuth client secret.
    "Filter (n)" summary and a clear action. The wiki, issues, and projects
    cells are toggle buttons:
    clicking one PATCHes its `has_*` flag on GitHub and flips the label
-   between Yes and No. The Vulns column shows each repository's open
+   between Yes and No. The Archived column shows the archive date for
+   archived repositories and an Archive button for the rest; the button asks
+   for confirmation in a dialog, then PATCHes `archived: true`. The Vulns
+   column shows each repository's open
    Dependabot alert count, filled in from a batched GraphQL query
    (`vulnerabilityAlerts(states: [OPEN])`). The Fork of column links to the
    upstream repository for forks and shows "-" otherwise.
