@@ -10,7 +10,8 @@ exchange.
   status)
 - `app.js` - all frontend logic: authorize redirect with `state`, code
   exchange via `/api/token`, GitHub REST calls (GET and PATCH), pagination,
-  table render, column-heading filter/sort popups (wide viewports) and the
+  table render, column-heading filter/sort popups (wide viewports, with a
+  substring search box over the filter values when a column has many) and the
   sort bar plus filter panel (narrow viewports, below 56rem). The wiki,
   issues, and projects cells are toggle buttons that PATCH their `has_*` flag
   via `PATCH /repos/{owner}/{repo}`.
@@ -41,6 +42,9 @@ exchange.
 
 - No JS toolchain installed in this environment (no node/deno). Frontend logic
   was smoke-tested in a headless browser against a local static server
-  (state mismatch, callback, error paths all handled).
+  (state mismatch, callback, error paths all handled). The column-popup filter
+  search was exercised the same way: narrowing by substring, picked values
+  surviving a narrow, the no-match note, and the box staying away on columns
+  with few values.
 - Full flow requires deployment: `vercel dev` locally or push to Vercel, with
   the callback URL registered on the GitHub OAuth App.

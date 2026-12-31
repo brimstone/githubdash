@@ -23,11 +23,14 @@ plus one serverless function that holds the OAuth client secret.
    (`archivedAt`), since the REST API only exposes the archived flag.
    On desktop viewports, clicking a column heading opens a popup with sort
    choices and that column's filter values; the heading shows a dot while the
-   column is filtered. On narrow viewports the table reflows into stacked
-   cards with a sort bar and a filter panel instead: selected values within a
-   column are OR-ed and columns are AND-ed, with a "Filter (n)" summary and a
-   column are OR-ed and columns are AND-ed, with a "Filter (n)" summary and a
-   clear action. The wiki, issues, and projects cells are toggle buttons:
+   column is filtered. Columns with many distinct values get a search box in
+   the popup: typing a few letters narrows the list to the values that
+   contain them (case-insensitive substring match), and picked values stay
+   picked while the list is narrowed. On narrow viewports the table reflows
+   into stacked cards with a sort bar and a filter panel instead: selected
+   values within a column are OR-ed and columns are AND-ed, with a
+   "Filter (n)" summary and a clear action. The wiki, issues, and projects
+   cells are toggle buttons:
    clicking one PATCHes its `has_*` flag on GitHub and flips the label
    between Yes and No. The Vulns column shows each repository's open
    Dependabot alert count, filled in from a batched GraphQL query
