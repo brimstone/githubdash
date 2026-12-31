@@ -99,7 +99,8 @@ const LOAD_STAGES = [
   { key: "exchange", label: "Completing sign-in...", from: 0, to: 5 },
   { key: "repos", label: "Loading repositories", from: 5, to: 40 },
   { key: "forks", label: "Loading fork sources", from: 40, to: 50, counted: true },
-  { key: "archive", label: "Loading archive dates", from: 50, to: 60, counted: true },
+  { key: "archive", label: "Loading archive dates", from: 50, to: 55, counted: true },
+  { key: "readme", label: "Checking for README files", from: 55, to: 60, counted: true },
   { key: "counts", label: "Loading issue, PR, and vulnerability counts", from: 60, to: 95, counted: true },
   { key: "render", label: "Drawing the table...", from: 95, to: 100 },
 ];
@@ -245,6 +246,7 @@ const SORTERS = {
   stars: (r) => r.stargazers_count,
   forks: (r) => r.forks_count,
   license: (r) => (r.license && r.license.spdx_id) || "",
+  readme: (r) => (r.has_readme ? 1 : 0),
   wikis: (r) => r.has_wiki ? 1 : 0,
   issues: (r) => r.has_issues ? 1 : 0,
   openIssues: (r) => r.open_issues,
@@ -267,6 +269,7 @@ const FILTER_VALUES = {
   stars: (r) => String(r.stargazers_count),
   forks: (r) => String(r.forks_count),
   license: (r) => (r.license && r.license.spdx_id) || "-",
+  readme: (r) => (r.has_readme ? "Yes" : "No"),
   wikis: (r) => (r.has_wiki ? "Yes" : "No"),
   issues: (r) => (r.has_issues ? "Yes" : "No"),
   openIssues: (r) => String(r.open_issues),
@@ -438,6 +441,13 @@ function renderRepos(repos) {
     license.dataset.label = "License";
     license.textContent = (repo.license && repo.license.spdx_id) || "-";
 
+    const readme = document.createElement("td");
+    readme.dataset.label = "README";
+    readme.className = "num";
+    // The cell stays "-" until the README pass reports; every repo is
+    // checked, so by render time it is always Yes or No.
+    readme.textContent = repo.has_readme ? "Yes" : "No";
+
     const wikis = document.createElement("td");
     wikis.dataset.label = "Wikis";
     wikis.className = "feature-cell";
@@ -497,7 +507,7 @@ function renderRepos(repos) {
       archived.append(btn);
     }
 
-    tr.append(rownum, owner, name, description, forkOf, visibility, language, stars, forks, license, wikis, issues, openIssues, openPrs, projects, vulns, updated, archived);
+    tr.append(rownum, owner, name, description, forkOf, visibility, language, stars, forks, license, readme, wikis, issues, openIssues, openPrs, projects, vulns, updated, archived);
     tbody.append(tr);
   });
   document.getElementById("repo-note").textContent =
@@ -613,6 +623,36 @@ async function loadRepos(token, user) {
       loadStageStep("archive", 1);
     }
   }
+  // Whether the repository has a README file at its default branch. There is
+  // no flag for this in the repo payload, so one GraphQL pass per 50 repos
+  // resolves the default branch's root entries and looks for a README.
+  const readmeChunks = Math.max(1, Math.ceil(repos.length / 50));
+  loadStageTotal("readme", readmeChunks, "Checking for README files...");
+  for (let i = 0; i < repos.length; i += 50) {
+    const chunk = repos.slice(i, i + 50);
+    const decls = chunk.map((_, n) => "$id" + n + ": ID!").join(", ");
+    const query =
+      "query(" + decls + ") {" +
+      chunk
+        .map(
+          (_, n) =>
+            "r" + n + ": node(id: $id" + n + ") { ... on Repository { " +
+            "defaultBranchRef { target { ... on Tree { entries } } } } }"
+        )
+        .join(" ") +
+      "}";
+    const variables = {};
+    chunk.forEach((repo, n) => { variables["id" + n] = repo.node_id; });
+    const data = await graphqlFetch(token, query, variables);
+    chunk.forEach((repo, n) => {
+      const node = data["r" + n];
+      const entries = node && node.defaultBranchRef &&
+        node.defaultBranchRef.target && node.defaultBranchRef.target.entries;
+      repo.has_readme = Array.isArray(entries) &&
+        entries.some((e) => /^readme(\.md|\.rst|\.txt)?$/i.test(e.name));
+    });
+    loadStageStep("readme", 1);
+  }
   // Open Dependabot alert counts via GraphQL `vulnerabilityAlerts`
   // (states: OPEN), plus open issue and PR counts (`issues` /
   // `pullRequests` with states: OPEN) — 50 repos per query with the same
@@ -660,7 +700,7 @@ async function loadRepos(token, user) {
   renderTable();
 }
 
-const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived", "wikis", "issues", "openIssues", "openPrs", "projects", "vulns"]);
+const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived", "readme", "wikis", "issues", "openIssues", "openPrs", "projects", "vulns"]);
 
 const SORT_LABELS = {
   owner: "Org",
@@ -672,6 +712,7 @@ const SORT_LABELS = {
   stars: "Stars",
   forks: "Forks",
   license: "License",
+  readme: "README",
   wikis: "Wikis",
   issues: "Issues",
   openIssues: "Open Issues",
