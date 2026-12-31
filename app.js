@@ -82,6 +82,9 @@ let allRepos = [];
 // repo must have.
 const filters = {};
 
+// GitHub has no standalone pull-requests flag; PRs live and die with
+// has_issues. There is no "enabled features" mega-flag either, so each
+// feature gets its own column.
 const SORTERS = {
   name: (r) => r.full_name.toLowerCase(),
   owner: (r) => (r.owner && r.owner.login || "").toLowerCase(),
@@ -90,6 +93,9 @@ const SORTERS = {
   stars: (r) => r.stargazers_count,
   forks: (r) => r.forks_count,
   license: (r) => (r.license && r.license.spdx_id) || "",
+  wikis: (r) => r.has_wiki ? 1 : 0,
+  issues: (r) => r.has_issues ? 1 : 0,
+  projects: (r) => r.has_projects ? 1 : 0,
   updated: (r) => Date.parse(r.updated_at),
   archived: (r) => (r.archived_at ? Date.parse(r.archived_at) : 0),
 };
@@ -104,6 +110,9 @@ const FILTER_VALUES = {
   stars: (r) => String(r.stargazers_count),
   forks: (r) => String(r.forks_count),
   license: (r) => (r.license && r.license.spdx_id) || "-",
+  wikis: (r) => (r.has_wiki ? "Yes" : "No"),
+  issues: (r) => (r.has_issues ? "Yes" : "No"),
+  projects: (r) => (r.has_projects ? "Yes" : "No"),
   updated: (r) => formatDate(r.updated_at),
   archived: (r) => (r.archived_at ? formatDate(r.archived_at) : "-"),
 };
@@ -178,6 +187,21 @@ function renderRepos(repos) {
     license.dataset.label = "License";
     license.textContent = (repo.license && repo.license.spdx_id) || "-";
 
+    const wikis = document.createElement("td");
+    wikis.dataset.label = "Wikis";
+    wikis.className = "num";
+    wikis.textContent = repo.has_wiki ? "Yes" : "No";
+
+    const issues = document.createElement("td");
+    issues.dataset.label = "Issues";
+    issues.className = "num";
+    issues.textContent = repo.has_issues ? "Yes" : "No";
+
+    const projects = document.createElement("td");
+    projects.dataset.label = "Projects";
+    projects.className = "num";
+    projects.textContent = repo.has_projects ? "Yes" : "No";
+
     const updated = document.createElement("td");
     updated.dataset.label = "Updated";
     updated.className = "num";
@@ -188,7 +212,7 @@ function renderRepos(repos) {
     archived.className = "num";
     archived.textContent = repo.archived_at ? formatDate(repo.archived_at) : "-";
 
-    tr.append(rownum, owner, name, visibility, language, stars, forks, license, updated, archived);
+    tr.append(rownum, owner, name, visibility, language, stars, forks, license, wikis, issues, projects, updated, archived);
     tbody.append(tr);
   });
   document.getElementById("repo-note").textContent =
@@ -246,7 +270,7 @@ async function loadRepos(token, user) {
   renderTable();
 }
 
-const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived"]);
+const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived", "wikis", "issues", "projects"]);
 
 const SORT_LABELS = {
   owner: "Org",
@@ -256,6 +280,9 @@ const SORT_LABELS = {
   stars: "Stars",
   forks: "Forks",
   license: "License",
+  wikis: "Wikis",
+  issues: "Issues",
+  projects: "Projects",
   updated: "Updated",
   archived: "Archived",
 };
