@@ -21,7 +21,10 @@ exchange.
 ## Conventions
 
 - No frameworks, no build tools. Keep it dependency-free.
-- `CLIENT_ID` and `SCOPES` are constants at the top of `app.js`. The redirect
+- `CLIENT_ID` is a constant at the top of `app.js`. GitHub Apps take their
+  permissions from the App definition (Administration: Read & write for repo
+  settings PATCHes), not from the authorize request, so no scope parameter is
+  sent. The redirect
   URI is derived at runtime from `location.origin + location.pathname`, so it
   must match whatever URL is registered on the GitHub OAuth App (per
   environment: production, preview, localhost).

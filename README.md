@@ -8,7 +8,7 @@ plus one serverless function that holds the OAuth client secret.
 
 1. Click "Login with GitHub", which redirects to
    `https://github.com/login/oauth/authorize` with the client id
-   `Iv23liaeNUrMqK8AOlXW`, scope `repo`, a random `state`, and the redirect
+   `Iv23liaeNUrMqK8AOlXW`, a random `state`, and the redirect
    URI set to the current origin + path (e.g. `https://githubdash.vercel.app/`).
 2. GitHub redirects back with `?code=...&state=...`. The page validates the
    state against `sessionStorage` and POSTs the code to `/api/token`.

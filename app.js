@@ -1,5 +1,4 @@
 const CLIENT_ID = "Iv23liaeNUrMqK8AOlXW";
-const SCOPES = "repo";
 const API = "https://api.github.com";
 
 const views = {
@@ -655,10 +654,11 @@ async function boot() {
 document.getElementById("login-btn").addEventListener("click", () => {
   const state = crypto.randomUUID();
   sessionStorage.setItem("gh_state", state);
+  // No scope parameter: GitHub Apps take their permissions from the App
+  // definition, and the authorize request cannot widen them.
   const params = new URLSearchParams({
     client_id: CLIENT_ID,
     redirect_uri: redirectUri(),
-    scope: SCOPES,
     state,
   });
   location.assign("https://github.com/login/oauth/authorize?" + params);
