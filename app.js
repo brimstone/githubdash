@@ -645,7 +645,7 @@ async function loadRepos(token, user) {
         .map(
           (_, n) =>
             "r" + n + ": node(id: $id" + n + ") { ... on Repository { " +
-            "defaultBranchRef { target { ... on Tree { entries } } } " +
+            "defaultBranchRef { target { ... on Tree { entries { name } } } } " +
             "object(expression: \"HEAD:.github/dependabot.yml\") { oid } } }"
         )
         .join(" ") +
