@@ -24,12 +24,15 @@ function redirectUri() {
   return location.origin + location.pathname;
 }
 
-async function ghFetch(token, path) {
+async function ghFetch(token, path, opts) {
   const res = await fetch(API + path, {
+    method: (opts && opts.method) || "GET",
     headers: {
       Authorization: "Bearer " + token,
       Accept: "application/vnd.github+json",
+      ...(opts && opts.body ? { "Content-Type": "application/json" } : {}),
     },
+    body: opts && opts.body ? JSON.stringify(opts.body) : undefined,
   });
   if (!res.ok) {
     throw new Error("GitHub API returned " + res.status + " for " + path);
@@ -142,6 +145,48 @@ function sortedRepos() {
   });
 }
 
+// The wiki cell is a toggle: clicking it PATCHes has_wiki on GitHub and
+// flips the label. Pending state is kept on the button so a re-render
+// mid-request doesn't lose the in-flight state; failures restore the
+// previous value.
+function wikiButton(repo) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "wiki-toggle";
+  const token = sessionStorage.getItem("gh_token");
+  const path = "/repos/" + repo.owner.login + "/" + repo.name;
+
+  function paint() {
+    btn.textContent = repo.has_wiki ? "Yes" : "No";
+    btn.setAttribute("aria-pressed", repo.has_wiki);
+    btn.title = repo.has_wiki
+      ? "Turn the wiki off for " + repo.name
+      : "Turn the wiki on for " + repo.name;
+  }
+
+  paint();
+  btn.addEventListener("click", async () => {
+    const next = !repo.has_wiki;
+    btn.disabled = true;
+    btn.textContent = "...";
+    try {
+      await ghFetch(token, path, {
+        method: "PATCH",
+        body: { has_wiki: next },
+      });
+      repo.has_wiki = next;
+      paint();
+      renderTable();
+    } catch (err) {
+      paint();
+      btn.textContent = "Failed";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  return btn;
+}
+
 function renderRepos(repos) {
   const tbody = document.getElementById("repo-rows");
   tbody.textContent = "";
@@ -189,8 +234,8 @@ function renderRepos(repos) {
 
     const wikis = document.createElement("td");
     wikis.dataset.label = "Wikis";
-    wikis.className = "num";
-    wikis.textContent = repo.has_wiki ? "Yes" : "No";
+    wikis.className = "wiki-cell";
+    wikis.appendChild(wikiButton(repo));
 
     const issues = document.createElement("td");
     issues.dataset.label = "Issues";

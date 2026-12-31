@@ -143,6 +143,43 @@ td.num {
   font-variant-numeric: tabular-nums;
 }
 
+/* The wiki cell is a toggle button, not plain text: it PATCHes has_wiki on
+   GitHub. Styled to sit inside the cell like text, right-aligned with the
+   other booleans, with the accent marking the on state. */
+td.wiki-cell {
+  text-align: right;
+}
+
+.wiki-toggle {
+  font: inherit;
+  min-width: 2.5rem;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.wiki-toggle:hover {
+  border-color: var(--border);
+  background: var(--gutter);
+}
+
+.wiki-toggle[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+.wiki-toggle:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.wiki-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 tbody tr:hover td {
   background: color-mix(in srgb, var(--accent) 6%, var(--sheet));
 }
@@ -436,6 +473,13 @@ a:focus-visible {
 
   tbody td.num {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Card layout: the wiki toggle becomes a thumb-sized control. */
+  .wiki-toggle {
+    min-height: 44px;
+    padding: 0.4rem 1rem;
+    border-color: var(--border);
   }
 
   tbody tr td:last-child {
