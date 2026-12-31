@@ -47,7 +47,8 @@ plus one serverless function that holds the OAuth client secret.
    fork's parent, then a REST walk resolves the network root when the
    parent is itself a fork) and shows "-" otherwise. The Description column
    shows each repository's description text, wrapped to a fixed column
-   width, or "-" when there is none.
+   width, or "-" when there is none. The Dependabot column is Yes/No:
+   whether the default branch carries `.github/dependabot.yml`.
 
 The access token is never logged or stored server-side.
 

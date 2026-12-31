@@ -24,7 +24,9 @@ exchange.
   text. The README column is Yes/No: whether the default branch has a README
   file (matched case-insensitively as README, README.md, README.rst, or
   README.txt at the root), filled in by a batched GraphQL pass that lists
-  each repo's default-branch root entries. Loading runs through `LOAD_STAGES`:
+  each repo's default-branch root entries. The Dependabot column is Yes/No:
+  whether the default branch has `.github/dependabot.yml`, resolved by the
+  same GraphQL pass via `object(expression: "HEAD:.github/dependabot.yml")`. Loading runs through `LOAD_STAGES`:
   each stage owns a percentage band; the four GraphQL passes (fork parents,
   archive dates, README checks, counts) are counted in
   chunks of 50 and advance the bar per chunk, single-request stages hold

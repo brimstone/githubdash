@@ -100,7 +100,7 @@ const LOAD_STAGES = [
   { key: "repos", label: "Loading repositories", from: 5, to: 40 },
   { key: "forks", label: "Loading fork sources", from: 40, to: 50, counted: true },
   { key: "archive", label: "Loading archive dates", from: 50, to: 55, counted: true },
-  { key: "readme", label: "Checking for README files", from: 55, to: 60, counted: true },
+  { key: "readme", label: "Checking for README files and Dependabot configs", from: 55, to: 60, counted: true },
   { key: "counts", label: "Loading issue, PR, and vulnerability counts", from: 60, to: 95, counted: true },
   { key: "render", label: "Drawing the table...", from: 95, to: 100 },
 ];
@@ -247,6 +247,7 @@ const SORTERS = {
   forks: (r) => r.forks_count,
   license: (r) => (r.license && r.license.spdx_id) || "",
   readme: (r) => (r.has_readme ? 1 : 0),
+  dependabot: (r) => (r.has_dependabot ? 1 : 0),
   wikis: (r) => r.has_wiki ? 1 : 0,
   issues: (r) => r.has_issues ? 1 : 0,
   openIssues: (r) => r.open_issues,
@@ -270,6 +271,7 @@ const FILTER_VALUES = {
   forks: (r) => String(r.forks_count),
   license: (r) => (r.license && r.license.spdx_id) || "-",
   readme: (r) => (r.has_readme ? "Yes" : "No"),
+  dependabot: (r) => (r.has_dependabot ? "Yes" : "No"),
   wikis: (r) => (r.has_wiki ? "Yes" : "No"),
   issues: (r) => (r.has_issues ? "Yes" : "No"),
   openIssues: (r) => String(r.open_issues),
@@ -448,6 +450,11 @@ function renderRepos(repos) {
     // checked, so by render time it is always Yes or No.
     readme.textContent = repo.has_readme ? "Yes" : "No";
 
+    const dependabot = document.createElement("td");
+    dependabot.dataset.label = "Dependabot";
+    dependabot.className = "num";
+    dependabot.textContent = repo.has_dependabot ? "Yes" : "No";
+
     const wikis = document.createElement("td");
     wikis.dataset.label = "Wikis";
     wikis.className = "feature-cell";
@@ -507,7 +514,7 @@ function renderRepos(repos) {
       archived.append(btn);
     }
 
-    tr.append(rownum, owner, name, description, forkOf, visibility, language, stars, forks, license, readme, wikis, issues, openIssues, openPrs, projects, vulns, updated, archived);
+    tr.append(rownum, owner, name, description, forkOf, visibility, language, stars, forks, license, readme, dependabot, wikis, issues, openIssues, openPrs, projects, vulns, updated, archived);
     tbody.append(tr);
   });
   document.getElementById("repo-note").textContent =
@@ -623,11 +630,12 @@ async function loadRepos(token, user) {
       loadStageStep("archive", 1);
     }
   }
-  // Whether the repository has a README file at its default branch. There is
-  // no flag for this in the repo payload, so one GraphQL pass per 50 repos
-  // resolves the default branch's root entries and looks for a README.
+  // Whether the repository has a README file at its default branch, and
+  // whether it has a .github/dependabot.yml. Neither is a flag in the repo
+  // payload, so one GraphQL pass per 50 repos resolves the default branch's
+  // root entries and tries to resolve the dependabot config by path.
   const readmeChunks = Math.max(1, Math.ceil(repos.length / 50));
-  loadStageTotal("readme", readmeChunks, "Checking for README files...");
+  loadStageTotal("readme", readmeChunks, "Checking for README files and Dependabot configs...");
   for (let i = 0; i < repos.length; i += 50) {
     const chunk = repos.slice(i, i + 50);
     const decls = chunk.map((_, n) => "$id" + n + ": ID!").join(", ");
@@ -637,7 +645,8 @@ async function loadRepos(token, user) {
         .map(
           (_, n) =>
             "r" + n + ": node(id: $id" + n + ") { ... on Repository { " +
-            "defaultBranchRef { target { ... on Tree { entries } } } } }"
+            "defaultBranchRef { target { ... on Tree { entries } } } " +
+            "object(expression: \"HEAD:.github/dependabot.yml\") { oid } } }"
         )
         .join(" ") +
       "}";
@@ -650,6 +659,7 @@ async function loadRepos(token, user) {
         node.defaultBranchRef.target && node.defaultBranchRef.target.entries;
       repo.has_readme = Array.isArray(entries) &&
         entries.some((e) => /^readme(\.md|\.rst|\.txt)?$/i.test(e.name));
+      repo.has_dependabot = !!(node && node.object && node.object.oid);
     });
     loadStageStep("readme", 1);
   }
@@ -700,7 +710,7 @@ async function loadRepos(token, user) {
   renderTable();
 }
 
-const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived", "readme", "wikis", "issues", "openIssues", "openPrs", "projects", "vulns"]);
+const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived", "readme", "dependabot", "wikis", "issues", "openIssues", "openPrs", "projects", "vulns"]);
 
 const SORT_LABELS = {
   owner: "Org",
@@ -713,6 +723,7 @@ const SORT_LABELS = {
   forks: "Forks",
   license: "License",
   readme: "README",
+  dependabot: "Dependabot",
   wikis: "Wikis",
   issues: "Issues",
   openIssues: "Open Issues",
