@@ -38,7 +38,8 @@ plus one serverless function that holds the OAuth client secret.
    clicking one PATCHes its `has_*` flag on GitHub and flips the label
    between Yes and No. The Vulns column shows each repository's open
    Dependabot alert count, filled in from a batched GraphQL query
-   (`vulnerabilityAlerts(states: [OPEN])`).
+   (`vulnerabilityAlerts(states: [OPEN])`). The Fork of column links to the
+   upstream repository for forks and shows "-" otherwise.
 
 The access token is never logged or stored server-side.
 

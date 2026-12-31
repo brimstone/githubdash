@@ -14,7 +14,8 @@ exchange.
   substring search box over the filter values when a column has many) and the
   sort bar plus filter panel (narrow viewports, below 56rem). The wiki,
   issues, and projects cells are toggle buttons that PATCH their `has_*` flag
-  via `PATCH /repos/{owner}/{repo}`. Loading runs through `LOAD_STAGES`:
+  via `PATCH /repos/{owner}/{repo}`. The Fork of column shows the upstream
+  repository (linked) for forks. Loading runs through `LOAD_STAGES`:
   each stage owns a percentage band; the two GraphQL passes are counted in
   chunks of 50 and advance the bar per chunk, single-request stages hold
   their band's floor, and the bar never goes backwards.

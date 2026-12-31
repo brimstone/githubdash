@@ -182,6 +182,7 @@ function restoreViewState() {
 // feature gets its own column.
 const SORTERS = {
   name: (r) => r.full_name.toLowerCase(),
+  forkOf: (r) => (r.fork && r.fork.full_name || "").toLowerCase(),
   owner: (r) => (r.owner && r.owner.login || "").toLowerCase(),
   visibility: (r) => r.private ? 1 : 0,
   language: (r) => r.language || "",
@@ -202,6 +203,7 @@ const SORTERS = {
 // filter checkboxes offer and what rows must match.
 const FILTER_VALUES = {
   name: (r) => r.name,
+  forkOf: (r) => (r.fork && r.fork.full_name) || "-",
   owner: (r) => (r.owner && r.owner.login) || "-",
   visibility: (r) => (r.private ? "Private" : "Public"),
   language: (r) => r.language || "-",
@@ -308,6 +310,19 @@ function renderRepos(repos) {
     link.textContent = repo.name;
     name.append(link);
 
+    const forkOf = document.createElement("td");
+    forkOf.dataset.label = "Fork of";
+    if (repo.fork && repo.fork.full_name) {
+      const forkLink = document.createElement("a");
+      forkLink.href = repo.fork.html_url;
+      forkLink.target = "_blank";
+      forkLink.rel = "noopener";
+      forkLink.textContent = repo.fork.full_name;
+      forkOf.append(forkLink);
+    } else {
+      forkOf.textContent = "-";
+    }
+
     const visibility = document.createElement("td");
     visibility.dataset.label = "Visibility";
     visibility.textContent = repo.private ? "Private" : "Public";
@@ -371,7 +386,7 @@ function renderRepos(repos) {
     archived.className = "num";
     archived.textContent = repo.archived_at ? formatDate(repo.archived_at) : "-";
 
-    tr.append(rownum, owner, name, visibility, language, stars, forks, license, wikis, issues, openIssues, openPrs, projects, vulns, updated, archived);
+    tr.append(rownum, owner, name, forkOf, visibility, language, stars, forks, license, wikis, issues, openIssues, openPrs, projects, vulns, updated, archived);
     tbody.append(tr);
   });
   document.getElementById("repo-note").textContent =
@@ -476,6 +491,7 @@ const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived", "wikis", 
 const SORT_LABELS = {
   owner: "Org",
   name: "Name",
+  forkOf: "Fork of",
   visibility: "Visibility",
   language: "Language",
   stars: "Stars",
