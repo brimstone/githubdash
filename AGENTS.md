@@ -7,14 +7,17 @@ exchange.
 ## Structure
 
 - `index.html` - single page; views toggled by `hidden` (login, repos, loading,
-  status)
+  status); the loading view carries the determinate progress bar
 - `app.js` - all frontend logic: authorize redirect with `state`, code
   exchange via `/api/token`, GitHub REST calls (GET and PATCH), pagination,
   table render, column-heading filter/sort popups (wide viewports, with a
   substring search box over the filter values when a column has many) and the
   sort bar plus filter panel (narrow viewports, below 56rem). The wiki,
   issues, and projects cells are toggle buttons that PATCH their `has_*` flag
-  via `PATCH /repos/{owner}/{repo}`.
+  via `PATCH /repos/{owner}/{repo}`. Loading runs through `LOAD_STAGES`:
+  each stage owns a percentage band; the two GraphQL passes are counted in
+  chunks of 50 and advance the bar per chunk, single-request stages hold
+  their band's floor, and the bar never goes backwards.
 - `style.css` - system-font styling with a light/dark scheme
 - `api/token.js` - Vercel serverless function; exchanges the OAuth code for a
   token using `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` env vars
@@ -40,11 +43,14 @@ exchange.
 
 ## Verification
 
-- No JS toolchain installed in this environment (no node/deno). Frontend logic
-  was smoke-tested in a headless browser against a local static server
-  (state mismatch, callback, error paths all handled). The column-popup filter
-  search was exercised the same way: narrowing by substring, picked values
-  surviving a narrow, the no-match note, and the box staying away on columns
-  with few values.
+- Frontend logic was smoke-tested in a headless browser against a local static
+  server (state mismatch, callback, error paths all handled). The column-popup
+  filter search was exercised the same way: narrowing by substring, picked
+  values surviving a narrow, the no-match note, and the box staying away on
+  columns with few values. The loading progress bar was exercised the same
+  way against a stubbed GitHub API: the fill advanced through the stage bands
+  (session, repo pages, GraphQL chunks) to 100% with `aria-valuenow`
+  following, and the table rendered afterwards. `node --check app.js` catches
+  syntax errors; node is on PATH.
 - Full flow requires deployment: `vercel dev` locally or push to Vercel, with
   the callback URL registered on the GitHub OAuth App.

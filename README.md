@@ -19,6 +19,10 @@ plus one serverless function that holds the OAuth client secret.
 4. The page fetches `/user` and `/user/repos` (paginated, 100 per page, sorted
    by last updated) and renders them in a spreadsheet-style table: row numbers
    in a gutter column, gridlines on every cell, right-aligned numeric columns.
+   While this runs, a determinate progress bar under the status message shows
+   how far the load has gotten: each stage of the load owns a slice of the
+   bar, the GraphQL passes (archive dates, and issue/PR/vulnerability counts)
+   advance it chunk by chunk, and the fill never goes backwards.
    Archived repositories get their archive date from a follow-up GraphQL query
    (`archivedAt`), since the REST API only exposes the archived flag.
    On desktop viewports, clicking a column heading opens a popup with sort
