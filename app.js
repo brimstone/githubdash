@@ -84,6 +84,43 @@ let allRepos = [];
 // repo must have.
 const filters = {};
 
+// Sort and filter state lives in sessionStorage so a browser refresh keeps
+// the table the way the user left it. Values that no longer exist in the
+// data (after a refresh or sign-out) simply never match; the Clear buttons
+// wipe the whole record.
+const STATE_KEY = "gh_view";
+
+function saveViewState() {
+  if (!document.getElementById("repos-view").hidden) {
+    const filterObj = {};
+    for (const key of Object.keys(filters)) {
+      if (filters[key].size > 0) filterObj[key] = [...filters[key]];
+    }
+    sessionStorage.setItem(STATE_KEY, JSON.stringify({ sortKey, sortDir, filters: filterObj }));
+  }
+}
+
+function restoreViewState() {
+  let saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(STATE_KEY));
+  } catch (err) {
+    sessionStorage.removeItem(STATE_KEY);
+    return;
+  }
+  if (!saved || typeof saved !== "object") return;
+  if (saved.sortKey && SORTERS[saved.sortKey] && SORT_LABELS[saved.sortKey]) {
+    sortKey = saved.sortKey;
+    sortDir = saved.sortDir === 1 ? 1 : -1;
+  }
+  if (saved.filters && typeof saved.filters === "object") {
+    for (const key of Object.keys(filters)) {
+      const values = saved.filters[key];
+      if (Array.isArray(values)) filters[key] = new Set(values.filter((v) => typeof v === "string"));
+    }
+  }
+}
+
 // GitHub has no standalone pull-requests flag; PRs live and die with
 // has_issues. There is no "enabled features" mega-flag either, so each
 // feature gets its own column.
@@ -396,6 +433,7 @@ const SORT_LABELS = {
 };
 
 for (const key of Object.keys(SORT_LABELS)) filters[key] = new Set();
+restoreViewState();
 
 // Narrow viewports get a sort bar instead of the table headers; wide ones
 // get a filter/sort popup opened from the column heading. Both share
@@ -663,6 +701,7 @@ function renderTable() {
   updateSortBar();
   refreshFilterPanel();
   renderRepos(sortedRepos());
+  saveViewState();
 }
 
 async function afterLogin() {
@@ -730,7 +769,26 @@ document.getElementById("login-btn").addEventListener("click", () => {
 
 document.getElementById("logout-btn").addEventListener("click", () => {
   sessionStorage.removeItem("gh_token");
+  sessionStorage.removeItem(STATE_KEY);
   show("login");
+});
+
+const refreshBtn = document.getElementById("refresh-btn");
+refreshBtn.addEventListener("click", async () => {
+  const token = sessionStorage.getItem("gh_token");
+  if (!token) return;
+  refreshBtn.disabled = true;
+  refreshBtn.textContent = "Refreshing...";
+  try {
+    const user = await ghFetch(token, "/user");
+    await loadRepos(token, user);
+  } catch (err) {
+    sessionStorage.removeItem("gh_token");
+    showError(err.message + " Sign-in may have expired. Try again.");
+  } finally {
+    refreshBtn.disabled = false;
+    refreshBtn.textContent = "Refresh";
+  }
 });
 
 boot();

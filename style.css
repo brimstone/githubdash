@@ -87,6 +87,11 @@ h1 {
   flex-wrap: wrap;
 }
 
+.bar-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .table-scroll {
   overflow-x: auto;
   border: 1px solid var(--grid);
