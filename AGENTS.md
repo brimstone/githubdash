@@ -33,6 +33,9 @@ exchange.
   client code.
 - The access token is kept in `sessionStorage`, sent only to api.github.com,
   never logged.
+- Sort and filter state is kept in `sessionStorage` (`gh_view`) so a browser
+  refresh restores the table as the user left it; sign-out clears it. The
+  Refresh button in the repos bar re-fetches without a page reload.
 
 ## Verification
 
