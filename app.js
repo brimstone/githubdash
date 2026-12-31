@@ -12,6 +12,7 @@ function show(name) {
   for (const [key, el] of Object.entries(views)) {
     el.hidden = key !== name;
   }
+  document.getElementById("page-head").hidden = name !== "login";
 }
 
 function showError(message) {
