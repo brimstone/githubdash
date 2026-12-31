@@ -90,6 +90,13 @@ h1 {
   overflow: hidden;
 }
 
+/* A refresh keeps the table on screen and runs the bar inside its own bar,
+   so it gets no top margin of its own. */
+.bar .progress {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+
 .progress-bar {
   width: 0%;
   height: 100%;

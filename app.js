@@ -89,17 +89,48 @@ const LOAD_STAGES = [
   { key: "render", label: "Drawing the table...", from: 95, to: 100 },
 ];
 
-const progressBar = document.querySelector("#loading-view .progress");
+const progressBar = document.getElementById("loading-bar-progress");
 const progressFill = document.getElementById("loading-bar");
 let loadTotal = 0;
 let loadDone = 0;
 let loadPct = 0;
+// A refresh reuses the loading bar but keeps the table on screen: the bar
+// and its message live in a strip inside the repos view instead of taking
+// over the loading view.
+let inlineLoad = false;
+
+// The bar element the loader is currently filling.
+function progressBarEl() {
+  return inlineLoad
+    ? document.getElementById("refresh-progress")
+    : progressBar;
+}
+
+function loadMsgTarget() {
+  return inlineLoad
+    ? document.getElementById("refresh-msg")
+    : document.getElementById("loading-msg");
+}
+
+function beginInlineLoad() {
+  inlineLoad = true;
+  loadPct = 0;
+  document.getElementById("refresh-progress").hidden = false;
+  progressFill.style.width = "0%";
+  progressBarEl().setAttribute("aria-valuenow", "0");
+  progressBarEl().setAttribute("aria-valuetext", "0%");
+}
+
+function endInlineLoad() {
+  inlineLoad = false;
+  document.getElementById("refresh-progress").hidden = true;
+}
 
 function setLoadPct(pct) {
   loadPct = Math.max(loadPct, Math.min(100, Math.round(pct)));
   progressFill.style.width = loadPct + "%";
-  progressBar.setAttribute("aria-valuenow", String(loadPct));
-  progressBar.setAttribute("aria-valuetext", loadPct + "%");
+  progressBarEl().setAttribute("aria-valuenow", String(loadPct));
+  progressBarEl().setAttribute("aria-valuetext", loadPct + "%");
 }
 
 function loadStage(key, msgText) {
@@ -107,7 +138,7 @@ function loadStage(key, msgText) {
   if (!stage) return;
   loadTotal = 0;
   loadDone = 0;
-  document.getElementById("loading-msg").textContent = msgText;
+  loadMsgTarget().textContent = msgText;
   // Single-request stages have no internal progress; show their band's
   // start as the honest floor rather than animating toward an unknown end.
   setLoadPct(stage.from);
@@ -118,7 +149,7 @@ function loadStageTotal(key, total, msgText) {
   const stage = LOAD_STAGES.find((s) => s.key === key);
   loadTotal = total;
   loadDone = 0;
-  document.getElementById("loading-msg").textContent = msgText;
+  loadMsgTarget().textContent = msgText;
   setLoadPct(stage.from);
 }
 
@@ -442,8 +473,10 @@ function renderRepos(repos) {
 }
 
 async function loadRepos(token, user) {
-  show("loading");
-  loadStage("repos", "Loading repositories for " + user.login + "...");
+  if (!inlineLoad) {
+    show("loading");
+    loadStage("repos", "Loading repositories for " + user.login + "...");
+  }
   const repos = [];
   for (let page = 1; ; page++) {
     const batch = await ghFetch(
@@ -527,7 +560,7 @@ async function loadRepos(token, user) {
   loadStage("render", "Drawing the table...");
   setLoadPct(100);
   document.getElementById("whoami").textContent = user.login;
-  show("repos");
+  if (!inlineLoad) show("repos");
   allRepos = repos;
   renderTable();
 }
@@ -942,7 +975,8 @@ refreshBtn.addEventListener("click", async () => {
   const token = sessionStorage.getItem("gh_token");
   if (!token) return;
   refreshBtn.disabled = true;
-  refreshBtn.textContent = "Refreshing...";
+  // The table stays visible; the inline bar replaces the full loading view.
+  beginInlineLoad();
   try {
     const user = await ghFetch(token, "/user");
     await loadRepos(token, user);
@@ -950,9 +984,8 @@ refreshBtn.addEventListener("click", async () => {
     sessionStorage.removeItem("gh_token");
     showError(err.message + " Sign-in may have expired. Try again.");
   } finally {
+    endInlineLoad();
     refreshBtn.disabled = false;
-    refreshBtn.textContent = "Refresh";
   }
 });
-
 boot();
