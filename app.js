@@ -541,7 +541,7 @@ async function loadRepos(token, user) {
           .map(
             (_, n) =>
               "r" + n + ": node(id: $id" + n + ") { ... on Repository { " +
-              "parent { nameWithOwner htmlUrl } } }"
+              "parent { nameWithOwner url } } }"
           )
           .join(" ") +
         "}";
@@ -552,7 +552,7 @@ async function loadRepos(token, user) {
         const repo = repos.find((r) => r.node_id === id);
         const node = data["r" + n];
         if (!repo || !node || !node.parent) return;
-        repo.parent = { full_name: node.parent.nameWithOwner, html_url: node.parent.htmlUrl };
+        repo.parent = { full_name: node.parent.nameWithOwner, html_url: node.parent.url };
       });
       loadStageStep("forks", 1);
     }
