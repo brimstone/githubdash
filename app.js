@@ -211,22 +211,27 @@ async function loadRepos(token, user) {
   }
   // The REST API exposes an `archived` flag but not the date; the GraphQL
   // API has `archivedAt` (since 2023-04). Fill it in, 50 repos per query.
+  // GraphQL has no list indexing, so each repo gets its own $id0..$idN
+  // variable rather than one list.
   document.getElementById("loading-msg").textContent =
     "Loading archive dates...";
   const ids = repos.filter((r) => r.archived).map((r) => r.node_id);
   if (ids.length > 0) {
     for (let i = 0; i < ids.length; i += 50) {
       const chunk = ids.slice(i, i + 50);
+      const decls = chunk.map((_, n) => "$id" + n + ": ID!").join(", ");
       const query =
-        "query($ids: [ID!]!) {" +
+        "query(" + decls + ") {" +
         chunk
           .map(
             (_, n) =>
-              "r" + n + ": node(id: $ids[" + n + "]) { ... on Repository { archivedAt } }"
+              "r" + n + ": node(id: $id" + n + ") { ... on Repository { archivedAt } }"
           )
           .join(" ") +
         "}";
-      const data = await graphqlFetch(token, query, { ids: chunk });
+      const variables = {};
+      chunk.forEach((id, n) => { variables["id" + n] = id; });
+      const data = await graphqlFetch(token, query, variables);
       chunk.forEach((id, n) => {
         const repo = repos.find((r) => r.node_id === id);
         if (repo && data["r" + n]) repo.archived_at = data["r" + n].archivedAt;
