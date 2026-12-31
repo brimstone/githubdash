@@ -43,11 +43,11 @@ plus one serverless function that holds the OAuth client secret.
    column shows each repository's open
    Dependabot alert count, filled in from a batched GraphQL query
    (`vulnerabilityAlerts(states: [OPEN])`). The Fork of column links to the
-   upstream repository for forks (`source`, the fork network's root, falling
-   back to `parent`; the list endpoints omit both, so a GraphQL pass fills
-   them in) and shows "-" otherwise. The Description column shows each
-   repository's description text, wrapped to a fixed column width, or "-"
-   when there is none.
+   upstream repository for forks (a batched GraphQL pass fills in each
+   fork's parent, then a REST walk resolves the network root when the
+   parent is itself a fork) and shows "-" otherwise. The Description column
+   shows each repository's description text, wrapped to a fixed column
+   width, or "-" when there is none.
 
 The access token is never logged or stored server-side.
 

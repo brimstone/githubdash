@@ -39,6 +39,19 @@ async function ghFetch(token, path, opts) {
   return res.json();
 }
 
+// Whether a repo path (owner/name) is itself a fork. Used to decide whether
+// a fork's parent is the network root or another link in the chain. A 404
+// (private parent the token can't see) counts as "not a fork" — the best
+// guess available.
+async function isForkPath(token, fullPath) {
+  try {
+    const detail = await ghFetch(token, "/repos/" + fullPath);
+    return !!(detail && detail.fork);
+  } catch (err) {
+    return false;
+  }
+}
+
 async function graphqlFetch(token, query, variables) {
   const res = await fetch(API + "/graphql", {
     method: "POST",
@@ -510,9 +523,11 @@ async function loadRepos(token, user) {
   repos.forEach((r) => { r.vuln_count = 0; r.open_issues = 0; r.open_prs = 0; });
   // The repo-list endpoints omit `source`/`parent` even on forks (verified
   // against the live API: /users/{user}/repos items have fork: true but no
-  // source/parent, while GET /repos/{owner}/{repo} has both). Fetch the fork
-  // chain through GraphQL `parent { nameWithOwner htmlUrl } source { ... }` —
-  // 50 repos per query, same per-variable pattern as the passes below.
+  // source/parent, while GET /repos/{owner}/{repo} has both). GraphQL only
+  // exposes `parent` (the direct fork point; it has no `source` field), so
+  // fetch that in one batched pass — 50 repos per query, same per-variable
+  // pattern as the passes below. The REST `source` (the network root) is
+  // filled in lazily per fork below: for most forks parent IS the source.
   const forkIds = repos.filter((r) => r.fork).map((r) => r.node_id);
   const forkChunks = Math.ceil(forkIds.length / 50);
   loadStageTotal("forks", Math.max(1, forkChunks), "Loading fork sources...");
@@ -526,7 +541,7 @@ async function loadRepos(token, user) {
           .map(
             (_, n) =>
               "r" + n + ": node(id: $id" + n + ") { ... on Repository { " +
-              "source { nameWithOwner htmlUrl } parent { nameWithOwner htmlUrl } } }"
+              "parent { nameWithOwner htmlUrl } } }"
           )
           .join(" ") +
         "}";
@@ -536,11 +551,35 @@ async function loadRepos(token, user) {
       chunk.forEach((id, n) => {
         const repo = repos.find((r) => r.node_id === id);
         const node = data["r" + n];
-        if (!repo || !node) return;
-        if (node.source) repo.source = { full_name: node.source.nameWithOwner, html_url: node.source.htmlUrl };
-        if (node.parent) repo.parent = { full_name: node.parent.nameWithOwner, html_url: node.parent.htmlUrl };
+        if (!repo || !node || !node.parent) return;
+        repo.parent = { full_name: node.parent.nameWithOwner, html_url: node.parent.htmlUrl };
       });
       loadStageStep("forks", 1);
+    }
+  }
+  // The GraphQL parent is the direct fork point; the network root (`source`)
+  // can differ when a fork is forked from a fork. GitHub's web UI walks the
+  // parent chain to find the root, so do the same: one REST GET per fork
+  // whose parent is itself a fork. Bounded in practice — fork-of-fork chains
+  // are rare and short.
+  for (const repo of repos) {
+    if (!repo.fork || !repo.parent || !repo.parent.full_name) continue;
+    const parentIsFork = await isForkPath(token, repo.parent.full_name);
+    if (!parentIsFork) {
+      repo.source = repo.parent;
+      continue;
+    }
+    // Walk up until a non-fork parent: that repo is the network root.
+    let current = repo.parent;
+    const seen = new Set([repo.full_name]);
+    while (current && current.full_name && !seen.has(current.full_name)) {
+      seen.add(current.full_name);
+      const detail = await ghFetch(token, "/repos/" + current.full_name);
+      if (!detail || !detail.fork || !detail.parent) break;
+      current = detail.parent;
+    }
+    if (current && current.full_name && current.full_name !== repo.full_name) {
+      repo.source = { full_name: current.full_name, html_url: current.html_url };
     }
   }
   // The REST API exposes an `archived` flag but not the date; the GraphQL
