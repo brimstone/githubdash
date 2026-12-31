@@ -79,6 +79,24 @@ h1 {
   font-size: 0.85rem;
 }
 
+/* Loading progress bar: a determinate fill inside a bordered track. The
+   fill uses the accent so it reads as the one active thing on the page. */
+.progress {
+  height: 0.5rem;
+  margin-top: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--gutter);
+  overflow: hidden;
+}
+
+.progress-bar {
+  width: 0%;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease-out;
+}
+
 .bar {
   display: flex;
   justify-content: space-between;

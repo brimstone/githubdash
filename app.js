@@ -75,6 +75,62 @@ function formatDate(iso) {
   return new Date(iso).toLocaleDateString();
 }
 
+// Loading progress: one determinate bar for the whole load. Stages with a
+// known item count (repo pages, GraphQL chunks) advance the bar as items
+// complete; single-request stages ("Checking session...", "Completing
+// sign-in...") just show the current stage's share without pretending to
+// know a percentage. The bar never goes backwards.
+const LOAD_STAGES = [
+  { key: "session", label: "Checking session...", from: 0, to: 5 },
+  { key: "exchange", label: "Completing sign-in...", from: 0, to: 5 },
+  { key: "repos", label: "Loading repositories", from: 5, to: 40, counted: true },
+  { key: "archive", label: "Loading archive dates", from: 40, to: 60, counted: true },
+  { key: "counts", label: "Loading issue, PR, and vulnerability counts", from: 60, to: 95, counted: true },
+  { key: "render", label: "Drawing the table...", from: 95, to: 100 },
+];
+
+const progressBar = document.querySelector("#loading-view .progress");
+const progressFill = document.getElementById("loading-bar");
+let loadTotal = 0;
+let loadDone = 0;
+let loadPct = 0;
+
+function setLoadPct(pct) {
+  loadPct = Math.max(loadPct, Math.min(100, Math.round(pct)));
+  progressFill.style.width = loadPct + "%";
+  progressBar.setAttribute("aria-valuenow", String(loadPct));
+  progressBar.setAttribute("aria-valuetext", loadPct + "%");
+}
+
+function loadStage(key, msgText) {
+  const stage = LOAD_STAGES.find((s) => s.key === key);
+  if (!stage) return;
+  loadTotal = 0;
+  loadDone = 0;
+  document.getElementById("loading-msg").textContent = msgText;
+  // Single-request stages have no internal progress; show their band's
+  // start as the honest floor rather than animating toward an unknown end.
+  setLoadPct(stage.from);
+}
+
+// Begin a counted stage: total is the number of units it will report.
+function loadStageTotal(key, total, msgText) {
+  const stage = LOAD_STAGES.find((s) => s.key === key);
+  loadTotal = total;
+  loadDone = 0;
+  document.getElementById("loading-msg").textContent = msgText;
+  setLoadPct(stage.from);
+}
+
+// Report one completed unit of a counted stage.
+function loadStageStep(key, units) {
+  const stage = LOAD_STAGES.find((s) => s.key === key);
+  loadDone += units || 1;
+  if (loadTotal <= 0) return;
+  const frac = Math.min(1, loadDone / loadTotal);
+  setLoadPct(stage.from + frac * (stage.to - stage.from));
+}
+
 let sortKey = "updated";
 let sortDir = -1;
 let allRepos = [];
@@ -326,8 +382,7 @@ function renderRepos(repos) {
 
 async function loadRepos(token, user) {
   show("loading");
-  document.getElementById("loading-msg").textContent =
-    "Loading repositories for " + user.login + "...";
+  loadStageTotal("repos", 1, "Loading repositories for " + user.login + "...");
   const repos = [];
   for (let page = 1; ; page++) {
     const batch = await ghFetch(
@@ -338,14 +393,15 @@ async function loadRepos(token, user) {
     repos.push(...batch);
     if (batch.length < 100) break;
   }
+  loadStageStep("repos", 1);
   repos.forEach((r) => { r.vuln_count = 0; r.open_issues = 0; r.open_prs = 0; });
   // The REST API exposes an `archived` flag but not the date; the GraphQL
   // API has `archivedAt` (since 2023-04). Fill it in, 50 repos per query.
   // GraphQL has no list indexing, so each repo gets its own $id0..$idN
   // variable rather than one list.
-  document.getElementById("loading-msg").textContent =
-    "Loading archive dates...";
   const ids = repos.filter((r) => r.archived).map((r) => r.node_id);
+  const archiveChunks = Math.ceil(ids.length / 50);
+  loadStageTotal("archive", Math.max(1, archiveChunks), "Loading archive dates...");
   if (ids.length > 0) {
     for (let i = 0; i < ids.length; i += 50) {
       const chunk = ids.slice(i, i + 50);
@@ -366,6 +422,7 @@ async function loadRepos(token, user) {
         const repo = repos.find((r) => r.node_id === id);
         if (repo && data["r" + n]) repo.archived_at = data["r" + n].archivedAt;
       });
+      loadStageStep("archive", 1);
     }
   }
   // Open Dependabot alert counts via GraphQL `vulnerabilityAlerts`
@@ -377,6 +434,8 @@ async function loadRepos(token, user) {
   // request per repo; GraphQL reads them through the repo permission.
   document.getElementById("loading-msg").textContent =
     "Loading issue, PR, and vulnerability counts...";
+  const countChunks = Math.max(1, Math.ceil(repos.length / 50));
+  loadStageTotal("counts", countChunks, "Loading issue, PR, and vulnerability counts...");
   for (let i = 0; i < repos.length; i += 50) {
     const chunk = repos.slice(i, i + 50);
     const decls = chunk.map((_, n) => "$id" + n + ": ID!").join(", ");
@@ -405,7 +464,10 @@ async function loadRepos(token, user) {
       repo.open_prs = prs ? prs.totalCount : 0;
       repo.vuln_count = vulns ? vulns.totalCount : 0;
     });
+    loadStageStep("counts", 1);
   }
+  loadStage("render", "Drawing the table...");
+  setLoadPct(100);
   document.getElementById("whoami").textContent = user.login;
   show("repos");
   allRepos = repos;
@@ -773,7 +835,7 @@ async function handleCallback() {
   }
 
   show("loading");
-  document.getElementById("loading-msg").textContent = "Completing sign-in...";
+  loadStage("exchange", "Completing sign-in...");
   try {
     const token = await exchangeCode(code);
     sessionStorage.setItem("gh_token", token);
@@ -793,7 +855,7 @@ async function boot() {
     return;
   }
   show("loading");
-  document.getElementById("loading-msg").textContent = "Checking session...";
+  loadStage("session", "Checking session...");
   await afterLogin();
 }
 
