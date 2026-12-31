@@ -76,14 +76,14 @@ function formatDate(iso) {
 }
 
 // Loading progress: one determinate bar for the whole load. Stages with a
-// known item count (repo pages, GraphQL chunks) advance the bar as items
-// complete; single-request stages ("Checking session...", "Completing
-// sign-in...") just show the current stage's share without pretending to
-// know a percentage. The bar never goes backwards.
+// known item count (GraphQL chunks) advance the bar as chunks complete;
+// stages with an unknown duration ("Checking session...", "Completing
+// sign-in...", "Loading repositories...") show their band's floor without
+// pretending to know a percentage. The bar never goes backwards.
 const LOAD_STAGES = [
   { key: "session", label: "Checking session...", from: 0, to: 5 },
   { key: "exchange", label: "Completing sign-in...", from: 0, to: 5 },
-  { key: "repos", label: "Loading repositories", from: 5, to: 40, counted: true },
+  { key: "repos", label: "Loading repositories", from: 5, to: 40 },
   { key: "archive", label: "Loading archive dates", from: 40, to: 60, counted: true },
   { key: "counts", label: "Loading issue, PR, and vulnerability counts", from: 60, to: 95, counted: true },
   { key: "render", label: "Drawing the table...", from: 95, to: 100 },
@@ -382,7 +382,7 @@ function renderRepos(repos) {
 
 async function loadRepos(token, user) {
   show("loading");
-  loadStageTotal("repos", 1, "Loading repositories for " + user.login + "...");
+  loadStage("repos", "Loading repositories for " + user.login + "...");
   const repos = [];
   for (let page = 1; ; page++) {
     const batch = await ghFetch(
@@ -393,7 +393,6 @@ async function loadRepos(token, user) {
     repos.push(...batch);
     if (batch.length < 100) break;
   }
-  loadStageStep("repos", 1);
   repos.forEach((r) => { r.vuln_count = 0; r.open_issues = 0; r.open_prs = 0; });
   // The REST API exposes an `archived` flag but not the date; the GraphQL
   // API has `archivedAt` (since 2023-04). Fill it in, 50 repos per query.
@@ -432,8 +431,6 @@ async function loadRepos(token, user) {
   // together, so the split needs GraphQL. REST equivalents
   // (GET /repos/{owner}/{repo}/issues etc.) would need extra scopes or a
   // request per repo; GraphQL reads them through the repo permission.
-  document.getElementById("loading-msg").textContent =
-    "Loading issue, PR, and vulnerability counts...";
   const countChunks = Math.max(1, Math.ceil(repos.length / 50));
   loadStageTotal("counts", countChunks, "Loading issue, PR, and vulnerability counts...");
   for (let i = 0; i < repos.length; i += 50) {
