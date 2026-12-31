@@ -144,36 +144,36 @@ function sortedRepos() {
   });
 }
 
-// The wiki cell is a toggle: clicking it PATCHes has_wiki on GitHub and
-// flips the label. Pending state is kept on the button so a re-render
-// mid-request doesn't lose the in-flight state; failures restore the
-// previous value.
-function wikiButton(repo) {
+// Boolean feature cells (wiki, issues, projects) are toggle buttons:
+// clicking one PATCHes the matching has_* flag on GitHub and flips the
+// label. The button is disabled while the request is in flight; failures
+// restore the previous value and show Failed.
+function featureToggle(repo, field, label) {
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = "wiki-toggle";
+  btn.className = "feature-toggle";
   const token = sessionStorage.getItem("gh_token");
   const path = "/repos/" + repo.owner.login + "/" + repo.name;
 
   function paint() {
-    btn.textContent = repo.has_wiki ? "Yes" : "No";
-    btn.setAttribute("aria-pressed", repo.has_wiki);
-    btn.title = repo.has_wiki
-      ? "Turn the wiki off for " + repo.name
-      : "Turn the wiki on for " + repo.name;
+    btn.textContent = repo[field] ? "Yes" : "No";
+    btn.setAttribute("aria-pressed", repo[field]);
+    btn.title = repo[field]
+      ? "Turn the " + label + " off for " + repo.name
+      : "Turn the " + label + " on for " + repo.name;
   }
 
   paint();
   btn.addEventListener("click", async () => {
-    const next = !repo.has_wiki;
+    const next = !repo[field];
     btn.disabled = true;
     btn.textContent = "...";
     try {
       await ghFetch(token, path, {
         method: "PATCH",
-        body: { has_wiki: next },
+        body: { [field]: next },
       });
-      repo.has_wiki = next;
+      repo[field] = next;
       paint();
       renderTable();
     } catch (err) {
@@ -233,18 +233,18 @@ function renderRepos(repos) {
 
     const wikis = document.createElement("td");
     wikis.dataset.label = "Wikis";
-    wikis.className = "wiki-cell";
-    wikis.appendChild(wikiButton(repo));
+    wikis.className = "feature-cell";
+    wikis.appendChild(featureToggle(repo, "has_wiki", "wiki"));
 
     const issues = document.createElement("td");
     issues.dataset.label = "Issues";
-    issues.className = "num";
-    issues.textContent = repo.has_issues ? "Yes" : "No";
+    issues.className = "feature-cell";
+    issues.appendChild(featureToggle(repo, "has_issues", "issues"));
 
     const projects = document.createElement("td");
     projects.dataset.label = "Projects";
-    projects.className = "num";
-    projects.textContent = repo.has_projects ? "Yes" : "No";
+    projects.className = "feature-cell";
+    projects.appendChild(featureToggle(repo, "has_projects", "projects"));
 
     const updated = document.createElement("td");
     updated.dataset.label = "Updated";
