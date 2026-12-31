@@ -211,9 +211,18 @@ function restoreViewState() {
 // GitHub has no standalone pull-requests flag; PRs live and die with
 // has_issues. There is no "enabled features" mega-flag either, so each
 // feature gets its own column.
+
+// The upstream repository of a fork: `source` is the ultimate root of the
+// fork network (the repo GitHub's UI calls the fork source), `parent` the
+// direct fork point when source is absent. The old `fork` field only ever
+// held a boolean, so nothing displayed for real forks before this.
+function upstreamOf(repo) {
+  return (repo.source || repo.parent || {}).full_name || "";
+}
+
 const SORTERS = {
   name: (r) => r.full_name.toLowerCase(),
-  forkOf: (r) => (r.fork && r.fork.full_name || "").toLowerCase(),
+  forkOf: (r) => upstreamOf(r).toLowerCase(),
   owner: (r) => (r.owner && r.owner.login || "").toLowerCase(),
   visibility: (r) => r.private ? 1 : 0,
   language: (r) => r.language || "",
@@ -234,7 +243,7 @@ const SORTERS = {
 // filter checkboxes offer and what rows must match.
 const FILTER_VALUES = {
   name: (r) => r.name,
-  forkOf: (r) => (r.fork && r.fork.full_name) || "-",
+  forkOf: (r) => upstreamOf(r) || "-",
   owner: (r) => (r.owner && r.owner.login) || "-",
   visibility: (r) => (r.private ? "Private" : "Public"),
   language: (r) => r.language || "-",
@@ -371,12 +380,13 @@ function renderRepos(repos) {
 
     const forkOf = document.createElement("td");
     forkOf.dataset.label = "Fork of";
-    if (repo.fork && repo.fork.full_name) {
+    const upstream = repo.source || repo.parent;
+    if (upstream && upstream.full_name) {
       const forkLink = document.createElement("a");
-      forkLink.href = repo.fork.html_url;
+      forkLink.href = upstream.html_url;
       forkLink.target = "_blank";
       forkLink.rel = "noopener";
-      forkLink.textContent = repo.fork.full_name;
+      forkLink.textContent = upstream.full_name;
       forkOf.append(forkLink);
     } else {
       forkOf.textContent = "-";
