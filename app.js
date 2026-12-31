@@ -97,6 +97,8 @@ const SORTERS = {
   license: (r) => (r.license && r.license.spdx_id) || "",
   wikis: (r) => r.has_wiki ? 1 : 0,
   issues: (r) => r.has_issues ? 1 : 0,
+  openIssues: (r) => r.open_issues,
+  openPrs: (r) => r.open_prs,
   projects: (r) => r.has_projects ? 1 : 0,
   vulns: (r) => r.vuln_count,
   updated: (r) => Date.parse(r.updated_at),
@@ -115,6 +117,8 @@ const FILTER_VALUES = {
   license: (r) => (r.license && r.license.spdx_id) || "-",
   wikis: (r) => (r.has_wiki ? "Yes" : "No"),
   issues: (r) => (r.has_issues ? "Yes" : "No"),
+  openIssues: (r) => String(r.open_issues),
+  openPrs: (r) => String(r.open_prs),
   projects: (r) => (r.has_projects ? "Yes" : "No"),
   vulns: (r) => String(r.vuln_count),
   updated: (r) => formatDate(r.updated_at),
@@ -243,6 +247,16 @@ function renderRepos(repos) {
     issues.className = "feature-cell";
     issues.appendChild(featureToggle(repo, "has_issues", "issues"));
 
+    const openIssues = document.createElement("td");
+    openIssues.dataset.label = "Open Issues";
+    openIssues.className = "num";
+    openIssues.textContent = repo.open_issues;
+
+    const openPrs = document.createElement("td");
+    openPrs.dataset.label = "Open PRs";
+    openPrs.className = "num";
+    openPrs.textContent = repo.open_prs;
+
     const projects = document.createElement("td");
     projects.dataset.label = "Projects";
     projects.className = "feature-cell";
@@ -264,7 +278,7 @@ function renderRepos(repos) {
     archived.className = "num";
     archived.textContent = repo.archived_at ? formatDate(repo.archived_at) : "-";
 
-    tr.append(rownum, owner, name, visibility, language, stars, forks, license, wikis, issues, projects, vulns, updated, archived);
+    tr.append(rownum, owner, name, visibility, language, stars, forks, license, wikis, issues, openIssues, openPrs, projects, vulns, updated, archived);
     tbody.append(tr);
   });
   document.getElementById("repo-note").textContent =
@@ -287,7 +301,7 @@ async function loadRepos(token, user) {
     repos.push(...batch);
     if (batch.length < 100) break;
   }
-  repos.forEach((r) => { r.vuln_count = 0; });
+  repos.forEach((r) => { r.vuln_count = 0; r.open_issues = 0; r.open_prs = 0; });
   // The REST API exposes an `archived` flag but not the date; the GraphQL
   // API has `archivedAt` (since 2023-04). Fill it in, 50 repos per query.
   // GraphQL has no list indexing, so each repo gets its own $id0..$idN
@@ -318,11 +332,14 @@ async function loadRepos(token, user) {
     }
   }
   // Open Dependabot alert counts via GraphQL `vulnerabilityAlerts`
-  // (states: OPEN), 50 repos per query with the same per-variable pattern.
-  // The REST equivalent (GET /repos/{owner}/{repo}/dependabot/alerts) needs
-  // the security_events scope; GraphQL reads it through the repo permission.
+  // (states: OPEN), plus open issue and PR counts (`issues` /
+  // `pullRequests` with states: OPEN) — 50 repos per query with the same
+  // per-variable pattern. The REST `open_issues_count` mixes issues and PRs
+  // together, so the split needs GraphQL. REST equivalents
+  // (GET /repos/{owner}/{repo}/issues etc.) would need extra scopes or a
+  // request per repo; GraphQL reads them through the repo permission.
   document.getElementById("loading-msg").textContent =
-    "Loading vulnerability counts...";
+    "Loading issue, PR, and vulnerability counts...";
   for (let i = 0; i < repos.length; i += 50) {
     const chunk = repos.slice(i, i + 50);
     const decls = chunk.map((_, n) => "$id" + n + ": ID!").join(", ");
@@ -331,7 +348,10 @@ async function loadRepos(token, user) {
       chunk
         .map(
           (_, n) =>
-            "r" + n + ": node(id: $id" + n + ") { ... on Repository { vulnerabilityAlerts(states: [OPEN]) { totalCount } } }"
+            "r" + n + ": node(id: $id" + n + ") { ... on Repository { " +
+            "issues(states: [OPEN]) { totalCount } " +
+            "pullRequests(states: [OPEN]) { totalCount } " +
+            "vulnerabilityAlerts(states: [OPEN]) { totalCount } } }"
         )
         .join(" ") +
       "}";
@@ -339,8 +359,14 @@ async function loadRepos(token, user) {
     chunk.forEach((repo, n) => { variables["id" + n] = repo.node_id; });
     const data = await graphqlFetch(token, query, variables);
     chunk.forEach((repo, n) => {
-      const conn = data["r" + n] && data["r" + n].vulnerabilityAlerts;
-      repo.vuln_count = conn ? conn.totalCount : 0;
+      const node = data["r" + n];
+      if (!node) return;
+      const issues = node.issues;
+      const prs = node.pullRequests;
+      const vulns = node.vulnerabilityAlerts;
+      repo.open_issues = issues ? issues.totalCount : 0;
+      repo.open_prs = prs ? prs.totalCount : 0;
+      repo.vuln_count = vulns ? vulns.totalCount : 0;
     });
   }
   document.getElementById("whoami").textContent = user.login;
@@ -349,7 +375,7 @@ async function loadRepos(token, user) {
   renderTable();
 }
 
-const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived", "wikis", "issues", "projects", "vulns"]);
+const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived", "wikis", "issues", "openIssues", "openPrs", "projects", "vulns"]);
 
 const SORT_LABELS = {
   owner: "Org",
@@ -361,6 +387,8 @@ const SORT_LABELS = {
   license: "License",
   wikis: "Wikis",
   issues: "Issues",
+  openIssues: "Open Issues",
+  openPrs: "Open PRs",
   projects: "Projects",
   vulns: "Vulns",
   updated: "Updated",
