@@ -151,6 +151,8 @@ function renderRepos(repos) {
     name.dataset.label = "Repository";
     const link = document.createElement("a");
     link.href = repo.html_url;
+    link.target = "_blank";
+    link.rel = "noopener";
     link.textContent = repo.name;
     name.append(link);
 
