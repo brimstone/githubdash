@@ -21,7 +21,8 @@ plus one serverless function that holds the OAuth client secret.
    in a gutter column, gridlines on every cell, right-aligned numeric columns.
    While this runs, a determinate progress bar under the status message shows
    how far the load has gotten: each stage of the load owns a slice of the
-   bar, the GraphQL passes (archive dates, and issue/PR/vulnerability counts)
+   bar, the GraphQL passes (fork sources, archive dates, and
+   issue/PR/vulnerability counts)
    advance it chunk by chunk, and the fill never goes backwards.
    Archived repositories get their archive date from a follow-up GraphQL query
    (`archivedAt`), since the REST API only exposes the archived flag.
@@ -42,8 +43,9 @@ plus one serverless function that holds the OAuth client secret.
    column shows each repository's open
    Dependabot alert count, filled in from a batched GraphQL query
    (`vulnerabilityAlerts(states: [OPEN])`). The Fork of column links to the
-   upstream repository for forks (the `source` field, the fork network's root,
-   falling back to `parent`) and shows "-" otherwise.
+   upstream repository for forks (`source`, the fork network's root, falling
+   back to `parent`; the list endpoints omit both, so a GraphQL pass fills
+   them in) and shows "-" otherwise.
 
 The access token is never logged or stored server-side.
 

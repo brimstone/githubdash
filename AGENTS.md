@@ -17,9 +17,11 @@ exchange.
   via `PATCH /repos/{owner}/{repo}`. The Archived cell is a date for archived
   repos and an Archive button (with a confirm dialog) for unarchived ones.
   The Fork of column shows the upstream
-  repository (linked) for forks, from the REST `source` field (the fork
-  network's root) falling back to `parent`. Loading runs through `LOAD_STAGES`:
-  each stage owns a percentage band; the two GraphQL passes are counted in
+  repository (linked) for forks; the repo-list endpoints omit `source`/`parent`,
+  so a GraphQL pass fills them in (`source`, the fork network's root, falling
+  back to `parent`). Loading runs through `LOAD_STAGES`:
+  each stage owns a percentage band; the three GraphQL passes (fork sources,
+  archive dates, counts) are counted in
   chunks of 50 and advance the bar per chunk, single-request stages hold
   their band's floor, and the bar never goes backwards.
 - `style.css` - system-font styling with a light/dark scheme

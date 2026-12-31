@@ -84,7 +84,8 @@ const LOAD_STAGES = [
   { key: "session", label: "Checking session...", from: 0, to: 5 },
   { key: "exchange", label: "Completing sign-in...", from: 0, to: 5 },
   { key: "repos", label: "Loading repositories", from: 5, to: 40 },
-  { key: "archive", label: "Loading archive dates", from: 40, to: 60, counted: true },
+  { key: "forks", label: "Loading fork sources", from: 40, to: 50, counted: true },
+  { key: "archive", label: "Loading archive dates", from: 50, to: 60, counted: true },
   { key: "counts", label: "Loading issue, PR, and vulnerability counts", from: 60, to: 95, counted: true },
   { key: "render", label: "Drawing the table...", from: 95, to: 100 },
 ];
@@ -212,10 +213,10 @@ function restoreViewState() {
 // has_issues. There is no "enabled features" mega-flag either, so each
 // feature gets its own column.
 
-// The upstream repository of a fork: `source` is the ultimate root of the
-// fork network (the repo GitHub's UI calls the fork source), `parent` the
-// direct fork point when source is absent. The old `fork` field only ever
-// held a boolean, so nothing displayed for real forks before this.
+// The upstream repository of a fork. The repo-list endpoints omit the
+// `source`/`parent` objects entirely, so a GraphQL pass fills them in for
+// forks; `source` is the ultimate root of the fork network, `parent` the
+// direct fork point when source is absent.
 function upstreamOf(repo) {
   return (repo.source || repo.parent || {}).full_name || "";
 }
@@ -498,6 +499,41 @@ async function loadRepos(token, user) {
     if (batch.length < 100) break;
   }
   repos.forEach((r) => { r.vuln_count = 0; r.open_issues = 0; r.open_prs = 0; });
+  // The repo-list endpoints omit `source`/`parent` even on forks (verified
+  // against the live API: /users/{user}/repos items have fork: true but no
+  // source/parent, while GET /repos/{owner}/{repo} has both). Fetch the fork
+  // chain through GraphQL `parent { nameWithOwner htmlUrl } source { ... }` —
+  // 50 repos per query, same per-variable pattern as the passes below.
+  const forkIds = repos.filter((r) => r.fork).map((r) => r.node_id);
+  const forkChunks = Math.ceil(forkIds.length / 50);
+  loadStageTotal("forks", Math.max(1, forkChunks), "Loading fork sources...");
+  if (forkIds.length > 0) {
+    for (let i = 0; i < forkIds.length; i += 50) {
+      const chunk = forkIds.slice(i, i + 50);
+      const decls = chunk.map((_, n) => "$id" + n + ": ID!").join(", ");
+      const query =
+        "query(" + decls + ") {" +
+        chunk
+          .map(
+            (_, n) =>
+              "r" + n + ": node(id: $id" + n + ") { ... on Repository { " +
+              "source { nameWithOwner htmlUrl } parent { nameWithOwner htmlUrl } } }"
+          )
+          .join(" ") +
+        "}";
+      const variables = {};
+      chunk.forEach((id, n) => { variables["id" + n] = id; });
+      const data = await graphqlFetch(token, query, variables);
+      chunk.forEach((id, n) => {
+        const repo = repos.find((r) => r.node_id === id);
+        const node = data["r" + n];
+        if (!repo || !node) return;
+        if (node.source) repo.source = { full_name: node.source.nameWithOwner, html_url: node.source.htmlUrl };
+        if (node.parent) repo.parent = { full_name: node.parent.nameWithOwner, html_url: node.parent.htmlUrl };
+      });
+      loadStageStep("forks", 1);
+    }
+  }
   // The REST API exposes an `archived` flag but not the date; the GraphQL
   // API has `archivedAt` (since 2023-04). Fill it in, 50 repos per query.
   // GraphQL has no list indexing, so each repo gets its own $id0..$idN
