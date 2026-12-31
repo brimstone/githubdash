@@ -250,6 +250,31 @@ th.col.filtered .head-label::after {
   color: var(--accent);
 }
 
+/* Search narrows the checkbox list below it; matches on substring so a
+   couple of letters is enough. */
+.col-pop .pop-search {
+  font: inherit;
+  display: block;
+  width: 100%;
+  margin: 0.5rem 0 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.col-pop .pop-search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.col-pop .pop-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
 .col-pop .pop-values {
   max-height: 14rem;
   overflow-y: auto;

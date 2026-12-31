@@ -472,11 +472,24 @@ function updateSortBar() {
 if (NARROW.addEventListener) NARROW.addEventListener("change", renderTable);
 
 // Column-heading popup: sort options on top, then the column's filter
-// values as checkboxes. One popup instance is moved under whichever heading
-// opened it; only reachable on wide viewports, where the headings are visible.
+// values as checkboxes, narrowed by a search box in between when the column
+// has more values than are worth scrolling through. One popup instance is
+// moved under whichever heading opened it; only reachable on wide viewports,
+// where the headings are visible.
 const headerPop = document.getElementById("header-pop");
 const columnHeads = [...document.querySelectorAll("th.col")];
 let openPopKey = null;
+
+// Substring match against the display values, so typing "r" narrows the list
+// to the values that contain an r. Case-insensitive because people type
+// values, not exact strings.
+const SEARCH_MIN = 12;
+
+function columnValues(key) {
+  return [...new Set(allRepos.map(FILTER_VALUES[key]))].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true })
+  );
+}
 
 function buildColumnPopup(key) {
   headerPop.textContent = "";
@@ -498,30 +511,60 @@ function buildColumnPopup(key) {
     headerPop.append(btn);
   }
 
-  const values = [...new Set(allRepos.map(FILTER_VALUES[key]))].sort((a, b) =>
-    a.localeCompare(b, undefined, { numeric: true })
-  );
+  const values = columnValues(key);
   const list = document.createElement("div");
   list.className = "pop-values";
-  for (const value of values) {
-    const label = document.createElement("label");
-    label.className = "pop-value";
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.value = value;
-    box.checked = filters[key].has(value);
-    box.addEventListener("change", () => {
-      const set = new Set(filters[key]);
-      if (box.checked) set.add(value);
-      else set.delete(value);
-      filters[key] = set;
-      updateColumnHead(key);
-      renderTable();
-    });
-    label.append(box, document.createTextNode(value));
-    list.append(label);
+  let search = null;
+  let note = null;
+
+  // Rebuild just the checkbox list for the current query; selections live in
+  // filters[key], so a value picked before narrowing stays picked.
+  function renderValues() {
+    const term = search ? search.value.trim().toLowerCase() : "";
+    const shown = term ? values.filter((v) => v.toLowerCase().includes(term)) : values;
+    list.textContent = "";
+    for (const value of shown) {
+      const label = document.createElement("label");
+      label.className = "pop-value";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = value;
+      box.checked = filters[key].has(value);
+      box.addEventListener("change", () => {
+        const set = new Set(filters[key]);
+        if (box.checked) set.add(value);
+        else set.delete(value);
+        filters[key] = set;
+        updateColumnHead(key);
+        renderTable();
+      });
+      label.append(box, document.createTextNode(value));
+      list.append(label);
+    }
+    if (note) {
+      const hidden = values.length - shown.length;
+      note.hidden = shown.length > 0;
+      note.textContent = shown.length === 0
+        ? "No " + filterLabel(key) + " values contain \"" + search.value.trim() + "\"."
+        : hidden === values.length ? "" : shown.length + " of " + values.length + " values shown";
+    }
   }
-  headerPop.append(list);
+
+  if (values.length >= SEARCH_MIN) {
+    search = document.createElement("input");
+    search.type = "search";
+    search.className = "pop-search";
+    search.placeholder = "Contains";
+    search.setAttribute("aria-label", "Values containing");
+    search.addEventListener("input", renderValues);
+    headerPop.append(search);
+  }
+
+  note = document.createElement("p");
+  note.className = "pop-note";
+  note.hidden = true;
+  headerPop.append(list, note);
+  renderValues();
 
   const clear = document.createElement("button");
   clear.type = "button";
