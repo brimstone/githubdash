@@ -223,6 +223,7 @@ function upstreamOf(repo) {
 
 const SORTERS = {
   name: (r) => r.full_name.toLowerCase(),
+  description: (r) => (r.description || "").toLowerCase(),
   forkOf: (r) => upstreamOf(r).toLowerCase(),
   owner: (r) => (r.owner && r.owner.login || "").toLowerCase(),
   visibility: (r) => r.private ? 1 : 0,
@@ -244,6 +245,7 @@ const SORTERS = {
 // filter checkboxes offer and what rows must match.
 const FILTER_VALUES = {
   name: (r) => r.name,
+  description: (r) => r.description || "-",
   forkOf: (r) => upstreamOf(r) || "-",
   owner: (r) => (r.owner && r.owner.login) || "-",
   visibility: (r) => (r.private ? "Private" : "Public"),
@@ -379,6 +381,13 @@ function renderRepos(repos) {
     link.textContent = repo.name;
     name.append(link);
 
+    const description = document.createElement("td");
+    description.dataset.label = "Description";
+    // The REST payload carries the description; a repo without one shows
+    // "-", which is also what the filter offers as a value.
+    description.className = "description-cell";
+    description.textContent = repo.description || "-";
+
     const forkOf = document.createElement("td");
     forkOf.dataset.label = "Fork of";
     const upstream = repo.source || repo.parent;
@@ -474,7 +483,7 @@ function renderRepos(repos) {
       archived.append(btn);
     }
 
-    tr.append(rownum, owner, name, forkOf, visibility, language, stars, forks, license, wikis, issues, openIssues, openPrs, projects, vulns, updated, archived);
+    tr.append(rownum, owner, name, description, forkOf, visibility, language, stars, forks, license, wikis, issues, openIssues, openPrs, projects, vulns, updated, archived);
     tbody.append(tr);
   });
   document.getElementById("repo-note").textContent =
@@ -616,6 +625,7 @@ const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived", "wikis", 
 const SORT_LABELS = {
   owner: "Org",
   name: "Name",
+  description: "Description",
   forkOf: "Fork of",
   visibility: "Visibility",
   language: "Language",

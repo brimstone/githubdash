@@ -19,7 +19,8 @@ exchange.
   The Fork of column shows the upstream
   repository (linked) for forks; the repo-list endpoints omit `source`/`parent`,
   so a GraphQL pass fills them in (`source`, the fork network's root, falling
-  back to `parent`). Loading runs through `LOAD_STAGES`:
+  back to `parent`). The Description column shows each repo's description
+  text. Loading runs through `LOAD_STAGES`:
   each stage owns a percentage band; the three GraphQL passes (fork sources,
   archive dates, counts) are counted in
   chunks of 50 and advance the bar per chunk, single-request stages hold

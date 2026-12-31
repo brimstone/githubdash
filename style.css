@@ -173,6 +173,15 @@ td.num {
   font-variant-numeric: tabular-nums;
 }
 
+/* The description cell holds free text of unknown length: let it wrap up to
+   a couple of lines rather than stretching the row or truncating it. */
+td.description-cell {
+  max-width: 22rem;
+  min-width: 8rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* Feature cells (wiki, issues, projects) are toggle buttons, not plain
    text: each PATCHes its has_* flag on GitHub. Styled to sit inside the
    cell like text, right-aligned with the other booleans, with the accent
