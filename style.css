@@ -173,8 +173,8 @@ td.num {
   font-variant-numeric: tabular-nums;
 }
 
-/* The description cell holds free text of unknown length: let it wrap up to
-   a couple of lines rather than stretching the row or truncating it. */
+/* The description cell holds free text of unknown length: let it wrap
+   rather than stretching the row horizontally. */
 td.description-cell {
   max-width: 22rem;
   min-width: 8rem;
