@@ -26,9 +26,12 @@ plus one serverless function that holds the OAuth client secret.
    column is filtered. On narrow viewports the table reflows into stacked
    cards with a sort bar and a filter panel instead: selected values within a
    column are OR-ed and columns are AND-ed, with a "Filter (n)" summary and a
+   column are OR-ed and columns are AND-ed, with a "Filter (n)" summary and a
    clear action. The wiki, issues, and projects cells are toggle buttons:
    clicking one PATCHes its `has_*` flag on GitHub and flips the label
-   between Yes and No.
+   between Yes and No. The Vulns column shows each repository's open
+   Dependabot alert count, filled in from a batched GraphQL query
+   (`vulnerabilityAlerts(states: [OPEN])`).
 
 The access token is never logged or stored server-side.
 

@@ -98,6 +98,7 @@ const SORTERS = {
   wikis: (r) => r.has_wiki ? 1 : 0,
   issues: (r) => r.has_issues ? 1 : 0,
   projects: (r) => r.has_projects ? 1 : 0,
+  vulns: (r) => r.vuln_count,
   updated: (r) => Date.parse(r.updated_at),
   archived: (r) => (r.archived_at ? Date.parse(r.archived_at) : 0),
 };
@@ -115,6 +116,7 @@ const FILTER_VALUES = {
   wikis: (r) => (r.has_wiki ? "Yes" : "No"),
   issues: (r) => (r.has_issues ? "Yes" : "No"),
   projects: (r) => (r.has_projects ? "Yes" : "No"),
+  vulns: (r) => String(r.vuln_count),
   updated: (r) => formatDate(r.updated_at),
   archived: (r) => (r.archived_at ? formatDate(r.archived_at) : "-"),
 };
@@ -246,6 +248,12 @@ function renderRepos(repos) {
     projects.className = "feature-cell";
     projects.appendChild(featureToggle(repo, "has_projects", "projects"));
 
+    const vulns = document.createElement("td");
+    vulns.dataset.label = "Vulns";
+    vulns.className = "num";
+    vulns.textContent = repo.vuln_count;
+    if (repo.vuln_count > 0) vulns.title = repo.vuln_count + " open vulnerability alert(s)";
+
     const updated = document.createElement("td");
     updated.dataset.label = "Updated";
     updated.className = "num";
@@ -256,7 +264,7 @@ function renderRepos(repos) {
     archived.className = "num";
     archived.textContent = repo.archived_at ? formatDate(repo.archived_at) : "-";
 
-    tr.append(rownum, owner, name, visibility, language, stars, forks, license, wikis, issues, projects, updated, archived);
+    tr.append(rownum, owner, name, visibility, language, stars, forks, license, wikis, issues, projects, vulns, updated, archived);
     tbody.append(tr);
   });
   document.getElementById("repo-note").textContent =
@@ -279,6 +287,7 @@ async function loadRepos(token, user) {
     repos.push(...batch);
     if (batch.length < 100) break;
   }
+  repos.forEach((r) => { r.vuln_count = 0; });
   // The REST API exposes an `archived` flag but not the date; the GraphQL
   // API has `archivedAt` (since 2023-04). Fill it in, 50 repos per query.
   // GraphQL has no list indexing, so each repo gets its own $id0..$idN
@@ -308,13 +317,39 @@ async function loadRepos(token, user) {
       });
     }
   }
+  // Open Dependabot alert counts via GraphQL `vulnerabilityAlerts`
+  // (states: OPEN), 50 repos per query with the same per-variable pattern.
+  // The REST equivalent (GET /repos/{owner}/{repo}/dependabot/alerts) needs
+  // the security_events scope; GraphQL reads it through the repo permission.
+  document.getElementById("loading-msg").textContent =
+    "Loading vulnerability counts...";
+  for (let i = 0; i < repos.length; i += 50) {
+    const chunk = repos.slice(i, i + 50);
+    const decls = chunk.map((_, n) => "$id" + n + ": ID!").join(", ");
+    const query =
+      "query(" + decls + ") {" +
+      chunk
+        .map(
+          (_, n) =>
+            "r" + n + ": node(id: $id" + n + ") { ... on Repository { vulnerabilityAlerts(states: [OPEN]) { totalCount } } }"
+        )
+        .join(" ") +
+      "}";
+    const variables = {};
+    chunk.forEach((repo, n) => { variables["id" + n] = repo.node_id; });
+    const data = await graphqlFetch(token, query, variables);
+    chunk.forEach((repo, n) => {
+      const conn = data["r" + n] && data["r" + n].vulnerabilityAlerts;
+      repo.vuln_count = conn ? conn.totalCount : 0;
+    });
+  }
   document.getElementById("whoami").textContent = user.login;
   show("repos");
   allRepos = repos;
   renderTable();
 }
 
-const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived", "wikis", "issues", "projects"]);
+const NUMERIC_KEYS = new Set(["stars", "forks", "updated", "archived", "wikis", "issues", "projects", "vulns"]);
 
 const SORT_LABELS = {
   owner: "Org",
@@ -327,6 +362,7 @@ const SORT_LABELS = {
   wikis: "Wikis",
   issues: "Issues",
   projects: "Projects",
+  vulns: "Vulns",
   updated: "Updated",
   archived: "Archived",
 };
